@@ -1,0 +1,14 @@
+{
+  "name": "orangery",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs . 8080",
+    "test": "node --test",
+    "build": "node tools/build-yandex.mjs",
+    "build:vk": "node tools/build-vk.mjs",
+    "dev": "node tools/build-yandex.mjs --dev && node tools/serve.mjs dist/yandex-dev 8770",
+    "dev:vk": "node tools/build-vk.mjs --dev && node tools/serve.mjs dist/vk-dev 8771",
+    "phone": "node tools/build-yandex.mjs --dev && node tools/serve.mjs dist/yandex-dev 8770 --lan"
+  }
+}

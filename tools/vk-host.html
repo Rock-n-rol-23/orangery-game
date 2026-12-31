@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Стенд: «Оранжерея» в рамке, как на vk.com</title>
+<!-- Только для проверки. Страница изображает сайт VK: держит настоящую сборку dist/vk в рамке и отвечает
+     на сообщения библиотеки VK Bridge так же, как это делает vk.com (postMessage, ответ «<метод>Result» с request_id).
+     Хранилище стенда: localStorage['vk-host-store']. Адрес: /vk-dev/host.html?ads=ok|none|fail|closed&w=1000&h=700 -->
+<style>
+  body{margin:0;background:#19191a;color:#e1e3e6;font:14px system-ui,sans-serif;display:grid;justify-items:center;gap:10px;padding:14px}
+  iframe{border:0;border-radius:12px;background:#000;max-width:100%}
+  button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid #555;background:#2a2a2b;color:inherit}
+  #log{width:min(1000px,100%);max-height:160px;overflow:auto;font:12px ui-monospace,monospace;white-space:pre-wrap;opacity:.8}
+  #ad{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.9);color:#fff;font:600 22px system-ui}
+</style>
+<div><button id="hide">свернуть (VKWebAppViewHide)</button> <button id="restore">вернуть (VKWebAppViewRestore)</button></div>
+<iframe id="game" allow="autoplay; clipboard-write"></iframe>
+<div id="log"></div>
+<div id="ad"></div>
+<script>
+  const q = new URLSearchParams(location.search), ads = q.get('ads') || 'ok';
+  const frame = document.getElementById('game'), logEl = document.getElementById('log'), adEl = document.getElementById('ad');
+  frame.width = +q.get('w') || 1000; frame.height = +q.get('h') || 700;
+  frame.src = '../vk/?vk_user_id=1&vk_app_id=1&vk_platform=desktop_web&vk_language=ru&sign=test';
+  const log = window.hostLog = [];
+  const note = s => { log.push(s); logEl.textContent = log.slice(-12).join('\n'); };
+  const store = () => { try { return JSON.parse(localStorage.getItem('vk-host-store') || '{}') || {}; } catch (e) { return {}; } };
+  const post = (type, data) => frame.contentWindow.postMessage({type, data}, '*');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function answer(name, p) {
+    if (name === 'VKWebAppInit') return {result: true};
+    if (name === 'VKWebAppStorageGet') { const s = store(); return {keys: (p.keys || []).map(key => ({key, value: s[key] || ''}))}; }
+    if (name === 'VKWebAppStorageSet') {
+      if (String(p.value).length > 4096) throw 'значение длиннее 4096 знаков';
+      const s = store(); s[p.key] = String(p.value); localStorage.setItem('vk-host-store', JSON.stringify(s)); return {result: true};
+    }
+    if (name === 'VKWebAppCheckNativeAds') return {result: ads !== 'none'};
+    if (name === 'VKWebAppShowNativeAds') {
+      if (ads === 'fail') throw 'показ сорвался';
+      if (ads === 'closed') { adEl.textContent = 'стенд: ролик закрыт раньше времени'; adEl.style.display = 'grid'; await wait(2500); adEl.style.display = 'none'; return {result: false}; }
+      adEl.textContent = p.ad_format === 'reward' ? 'стенд: ролик за награду' : 'стенд: реклама между забегами';
+      adEl.style.display = 'grid'; await wait(1200); adEl.style.display = 'none';
+      return {result: true};
+    }
+    if (name === 'VKWebAppCopyText') return {result: true};
+    throw 'стенд не знает метода ' + name;
+  }
+  addEventListener('message', async e => {
+    const d = e.data;
+    if (!d || d.type !== 'vk-connect' || e.source !== frame.contentWindow) return;
+    const p = d.params || {}, id = p.request_id;
+    note('→ ' + d.handler + (p.ad_format ? ' ' + p.ad_format : p.key ? ' ' + p.key : ''));
+    await wait(40);
+    try { post(d.handler + 'Result', Object.assign(await answer(d.handler, p), {request_id: id})); }
+    catch (err) { post(d.handler + 'Failed', {error_type: 'client_error', error_data: {error_code: 1, error_reason: String(err)}, request_id: id}); }
+  });
+  document.getElementById('hide').onclick = () => { note('← VKWebAppViewHide'); post('VKWebAppViewHide', {}); };
+  document.getElementById('restore').onclick = () => { note('← VKWebAppViewRestore'); post('VKWebAppViewRestore', {}); };
+</script>

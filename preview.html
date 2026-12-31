@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Оранжерея · Предпросмотр</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Avenir Next", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #0b1917; color: #ebf5eb; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px clamp(12px, 2vw, 28px); border-bottom: 1px solid #33463d; }
+    strong { font-size: 16px; }
+    nav { display: flex; gap: 4px; flex-wrap: wrap; }
+    a { padding: 6px 12px; border-radius: 6px; color: #c1d2c7; font-size: 14px; text-decoration: none; }
+    a[aria-current="page"] { background: #d2e9d6; color: #11291e; }
+    a:focus-visible { outline: 2px solid #ffd875; outline-offset: 2px; }
+    main { position: relative; min-width: 0; overflow: hidden; }
+    iframe { position: absolute; left: 50%; top: 50%; border: 0; background: #091310; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Оранжерея</strong>
+    <nav aria-label="Формат экрана">
+      <a href="#mobile">Телефон</a>
+      <a href="#classic">Десктоп v1</a>
+      <a href="#desktop">Десктоп v2</a>
+    </nav>
+  </header>
+  <main>
+    <iframe src="./index.html" title="Игра «Оранжерея»"></iframe>
+  </main>
+  <script>
+    const area = document.querySelector('main');
+    const frame = document.querySelector('iframe');
+    const links = document.querySelectorAll('nav a');
+
+    function fitPreview() {
+      const mode = ['#mobile', '#classic', '#desktop'].includes(location.hash)
+        ? location.hash : (window.innerWidth < 650 ? '#mobile' : '#desktop');
+      const mobile = mode === '#mobile';
+      const availableWidth = area.clientWidth;
+      const availableHeight = area.clientHeight;
+      if (!availableWidth || !availableHeight) return;
+      const width = mobile ? 390 : Math.max(1280, availableWidth);
+      const height = mobile ? 844 : Math.min(Math.max(720, availableHeight), width / 1.3);
+      const scale = Math.min(1, availableWidth / width, availableHeight / height);
+      frame.style.width = width + 'px';
+      frame.style.height = height + 'px';
+      frame.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
+      frame.contentWindow.postMessage({type:'orangery-preview-layout', classic:mode === '#classic'}, '*');
+      for (const link of links) {
+        if (link.hash === mode) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+    }
+    new ResizeObserver(fitPreview).observe(area);
+    frame.addEventListener('load', fitPreview);
+    window.addEventListener('hashchange', fitPreview);
+    fitPreview();
+  </script>
+</body>
+</html>
