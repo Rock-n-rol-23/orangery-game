@@ -77,7 +77,7 @@ test('запуск: init, начало загрузки, язык из systemInf
   const s = fake(), {sdk} = await boot(s);
   assert.deepEqual(s.log, ['init', 'loadingStart']);
   assert.equal(sdk.environment.i18n.lang, 'pt-BR');
-  sdk.features.LoadingAPI.ready();
+  sdk.features.LoadingAPI.ready(); sdk.features.LoadingAPI.ready();
   assert.deepEqual(s.log, ['init', 'loadingStart', 'loadingStop']);
   assert.equal((await boot(fake({env: 'local'}))).sdk.environment.i18n.lang, 'pt-BR');
   assert.equal((await boot(fake({locale: null}))).sdk.environment.i18n.lang, 'en', 'без сведений о языке — английский');

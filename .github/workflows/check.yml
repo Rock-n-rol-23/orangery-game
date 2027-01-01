@@ -1,0 +1,29 @@
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y zip
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:vk
+      - run: npm run build:cg
+      - run: npm run build:cg -- --basic
+      - run: npm run build:poki
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-archives
+          if-no-files-found: error
+          path: |
+            dist/orangery-yandex.zip
+            dist/orangery-vk.zip
+            dist/orangery-cg.zip
+            dist/orangery-cg-basic.zip
+            dist/orangery-poki.zip

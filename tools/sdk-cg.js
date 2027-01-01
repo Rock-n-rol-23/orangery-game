@@ -87,6 +87,7 @@
       api.orangery.ads = false;
       quiet(function () { target.dispatchEvent(new root.CustomEvent('orangery:ads', {detail: {on: false}})); });
     }
+    var loaded = false;
     var rewAt = -Infinity;
     function ad(type, cb) {
       cb = cb || {};
@@ -167,7 +168,7 @@
          wait: площадка отвечает на каждый запрос (adFinished или adError) и просит держать игру до ответа */
       orangery: opt.ads === false ? {adGap: 0, either: true, wait: {full: ASK, rew: ASK}, ads: false} : {adGap: 0, either: true, wait: {full: ASK, rew: ASK}},
       features: {
-        LoadingAPI: {ready: function () { quiet(function () { cg.game.loadingStop(); }); }},
+        LoadingAPI: {ready: function () { if (loaded) return; loaded = true; quiet(function () { cg.game.loadingStop(); }); }},
         GameplayAPI: {start: function () { want = true; sync(); }, stop: function () { want = false; sync(); }}
       },
       adv: {
