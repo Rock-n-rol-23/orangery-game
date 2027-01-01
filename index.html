@@ -116,6 +116,7 @@ html,body{height:100%;margin:0;overflow:clip;background:var(--page-bg);overscrol
 .desktop .tut-active #desk-sign,.desktop .tut-active #desk-goal-title{visibility:hidden}
 .piece{cursor:grab}
 .btn{cursor:pointer;outline:none}
+@media (hover:hover) and (pointer:fine){.btn:hover .ring{filter:brightness(1.35) drop-shadow(0 0 8px rgba(255,216,117,.9));transform:scale(1.08);transform-box:fill-box;transform-origin:center}.piece:hover{filter:brightness(1.12)}}
 /* обводка кнопок задана прямо в их стиле, поэтому фокус с клавиатуры обязан его перебивать, иначе он не виден */
 .btn:focus-visible .ring{stroke:var(--focus)!important;stroke-width:2.5px!important}
 .desktop #help:focus-visible>.ring,.desktop #herb:focus-visible>.ring,.desktop #gear:focus-visible>.ring{stroke-width:2px!important}
@@ -307,6 +308,7 @@ const PURE=(()=>{
     pressAgain:'Нажмите ещё раз',tutorial:'Обучение',armTut:'Нажмите ещё раз: обучение начнётся, текущий забег сбросится',redoTut:'Пройти обучение заново',restartRun:'Начать забег заново',
     armTry:'Нажмите ещё раз: текущая попытка сбросится',armRun:'Нажмите ещё раз: текущий забег сбросится',restartTaskAria:'Начать задание дня заново, с теми же фигурами',
     tryLost:'текущая попытка при этом сбросится',runLost:'текущий забег при этом сбросится',done:'Готово',
+    pauseTitle:'Пауза',pauseResume:'Продолжить',pauseAria:'Продолжить игру',
     closeRules:'Закрыть правила',moreIn:'Ещё в игре',undoName:'Отмена',bfly:'Бабочка',weed:'Сорняк',goldSeed:'Золотое семя',
     r_can:'меняет фигуру; дают за лотос, цели и ступени',r_shovel:'выкапывает цветок или сорняк; дают за цепочку',r_undo:'возвращает последнее действие, бесплатно',
     r_goals:'три задачи забега, за каждую лейка',r_bfly:'слейте её цветок за 6 ходов: очки удвоятся',r_weed:'занимает клетку; его убирает слияние рядом',
@@ -409,6 +411,7 @@ const PURE=(()=>{
     pressAgain:'Tap again',tutorial:'Tutorial',armTut:'Tap again: the tutorial starts and the current run is reset',redoTut:'Replay the tutorial',restartRun:'Restart the run',
     armTry:'Tap again: the current attempt is reset',armRun:'Tap again: the current run is reset',restartTaskAria:'Restart the daily challenge with the same pieces',
     tryLost:'this resets the current attempt',runLost:'this resets the current run',done:'Done',
+    pauseTitle:'Paused',pauseResume:'Resume',pauseAria:'Resume the game',
     closeRules:'Close the rules',moreIn:'More in the game',undoName:'Undo',bfly:'Butterfly',weed:'Weed',goldSeed:'Golden seed',
     r_can:'swaps a piece; earned from lotuses, goals and stages',r_shovel:'digs up a plant or a weed; earned from a chain',r_undo:'takes back your last action, free',
     r_goals:'three goals per run, a watering can for each',r_bfly:'merge its plant within 6 moves for double points',r_weed:'takes up a cell; a merge next to it clears it',
@@ -511,6 +514,7 @@ const PURE=(()=>{
     pressAgain:'Toque de novo',tutorial:'Tutorial',armTut:'Toque de novo: o tutorial começa e você perde a partida atual',redoTut:'Refazer o tutorial',restartRun:'Recomeçar a partida',
     armTry:'Toque de novo: você perde a tentativa atual',armRun:'Toque de novo: você perde a partida atual',restartTaskAria:'Recomeçar o desafio do dia com as mesmas peças',
     tryLost:'você perde a tentativa atual',runLost:'você perde a partida atual',done:'Pronto',
+    pauseTitle:'Pausa',pauseResume:'Continuar',pauseAria:'Continuar o jogo',
     closeRules:'Fechar as regras',moreIn:'Mais no jogo',undoName:'Desfazer',bfly:'Borboleta',weed:'Erva daninha',goldSeed:'Semente dourada',
     r_can:'troca uma peça; vem de lótus, metas e etapas',r_shovel:'arranca planta ou erva daninha; vem de um combo',r_undo:'desfaz a última ação, de graça',
     r_goals:'três metas por partida, um regador por meta',r_bfly:'una a planta dela em 6 jogadas: pontos em dobro',r_weed:'ocupa uma casa; uma fusão ao lado a remove',
@@ -3759,7 +3763,14 @@ function hintShow(id){
   const area=desktop?view:{x0:28,x1:362,y0:view.y0,y1:view.y1},up=hole.y-12-H*k;
   const uni=(a,b)=>!a?b:!b?a:{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.max(a.x+a.w,b.x+b.w)-Math.min(a.x,b.x),h:Math.max(a.y+a.h,b.y+b.h)-Math.min(a.y,b.y)};
   const avoid=desktop?null:[uni(boxOf($('stage-line')),boxOf($('score'))),boxOf(goalsG)];
-  const p=desktop?(up>=area.y0+8?{x:Math.max(area.x0+8,Math.min(area.x1-8-W*k,hole.x+hole.w/2-W*k/2)),y:up}:PURE.tourPlace(hole,W*k,H*k,area,desktop)):PURE.hintPlace(hole,W*k,H*k,area,avoid);
+  let p=desktop?(up>=area.y0+8?{x:Math.max(area.x0+8,Math.min(area.x1-8-W*k,hole.x+hole.w/2-W*k/2)),y:up}:PURE.tourPlace(hole,W*k,H*k,area,desktop)):PURE.hintPlace(hole,W*k,H*k,area,avoid);
+  if(desktop&&id==='goals'){
+    const left=boxOf($('desk-left')),title=boxOf($('desk-goal-title')),list=boxOf(goalsG),w=W*k,h=H*k;
+    let x=(left?left.x+left.w:hole.x+hole.w)+16,y=hole.y;
+    if(title)y=Math.max(y,title.y);
+    if(list)y=Math.min(y,Math.max(area.y0+8,list.y+list.h-h));
+    p={x:Math.max(area.x0+8,Math.min(area.x1-8-w,x)),y:Math.max(area.y0+8,Math.min(area.y1-8-h,y))};
+  }
   hintG.innerHTML=`<rect class="made pulse" x="${f1(hole.x)}" y="${f1(hole.y)}" width="${f1(hole.w)}" height="${f1(hole.h)}" rx="${f1(r)}"/>
     <g id="hintb" class="btn" role="button" tabindex="0" aria-label="${TR('hintClose',{x:T.t})}" transform="translate(${f1(p.x)},${f1(p.y)}) scale(${k})" style="pointer-events:auto"><g id="hintin">
     <rect class="ring" width="${W}" height="${H}" rx="22" style="fill:${u('over')};stroke:var(--over-line);stroke-width:1.2"/>
@@ -3906,8 +3917,25 @@ game.addEventListener('pointercancel',e=>{
 });
 
 /* ---------- кнопки ---------- */
+function pauseCard(){
+  showCard('pause',300,196,xBtn(300,TR('pauseAria'))+line(356,22,'over-ink',TR('pauseTitle'),600)+button('presume',400,TR('pauseResume'),TR('pauseAria')));
+}
+function resumePlay(){if(modal==='pause')closeCard();setPaused(false,'user');}
+function togglePause(){
+  if(!booted||tut||over||modal==='intro'||tourS)return;
+  if(modal==='pause'){resumePlay();return;}
+  if(modal)return;
+  setPaused(true,'user');pauseCard();
+}
+function cycleSnd(){
+  const n=SND.mode===2?1:SND.mode===1?0:2;
+  SND.set(n);if(n)setTimeout(()=>SND.play('ui'),140);
+  if(modal==='settings')settingsCard(true);
+}
 function act(el){
-  if(!el||paused||!booted)return;
+  if(!el||!booted)return;
+  if(el.id==='presume'||(el.id==='xclose'&&modal==='pause')){resumePlay();return;}
+  if(paused)return;
   if(ACTS.indexOf(el.id)>=0||el.dataset.alt)acted=true;
   SND.play('ui');
   if(el.id==='hintb'){hintHide('user');return;}
@@ -4053,11 +4081,18 @@ window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e
 /* Esc закрывает справочные карточки (правила, цели, гербарий, задание дня), карточку замены (отказ от замены бесплатный)
    и итоги забега, как их крестик. Карточку рекламы не трогает: там выбор */
 window.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||paused)return;
+  if(e.key!=='Escape')return;
+  if(modal==='pause'){e.preventDefault();SND.play('ui');resumePlay();return;}
+  if(paused)return;
   if(modal==='swap'){e.preventDefault();SND.play('ui');closeCard();swap=false;renderLabel();if(tut)renderTut();}
   else if(modal==='stage'){e.preventDefault();SND.play('ui');closeCard();stageCard();}
   else if(overUp()){e.preventDefault();SND.play('ui');hideOver();}
   else if(['help','goals','herb','daily','settings','shop'].indexOf(modal)>=0){e.preventDefault();SND.play('ui');shut();}
+});
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  if(e.code==='KeyM'){e.preventDefault();cycleSnd();return;}
+  if(e.code==='KeyP'){e.preventDefault();togglePause();}
 });
 game.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const d=e.target.closest&&e.target.closest('[data-dig]');if(d){e.preventDefault();if(!paused&&booted)digAt(+d.dataset.dig);return;}const el=e.target.closest&&e.target.closest('.btn');if(el){e.preventDefault();press(el);}}});
 window.addEventListener('hashchange',()=>{const h=location.hash.replace('#','');if(THEMES[h]){manual=true;setTheme(h,true);}});
