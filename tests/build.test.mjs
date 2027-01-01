@@ -60,3 +60,17 @@ test('сборки для разных площадок не стирают др
   assert.ok(existsSync(root + 'dist/yandex/index.html') && existsSync(root + 'dist/orangery-yandex.zip'));
   execFileSync('node', ['tools/build-yandex.mjs', '--dev'], {cwd: root});
 });
+
+test('счётчик Метрики попадает в сборку только по флагу --ym и только числом', () => {
+  const plain = readFileSync(root + 'dist/yandex/index.html', 'utf8');
+  assert.ok(!plain.includes('ORANGERY_YM_ID=') && plain.includes('window.ORANGERY_YM_ID'), 'без флага номера нет, а игра умеет его читать');
+  assert.throws(() => execFileSync('node', ['tools/build-yandex.mjs', '--ym=abc<script>'], {cwd: root, stdio: 'pipe'}));
+  assert.throws(() => execFileSync('node', ['tools/build-yandex.mjs', '--ym='], {cwd: root, stdio: 'pipe'}));
+  execFileSync('node', ['tools/build-yandex.mjs', '--dev', '--ym=12345678'], {cwd: root});
+  const out = readFileSync(root + 'dist/yandex/index.html', 'utf8');
+  assert.equal(out.split('<script>window.ORANGERY_YM_ID=12345678;</script>').length - 1, 1);
+  assert.ok(out.indexOf('ORANGERY_YM_ID=12345678') < out.indexOf('(function(){'), 'номер задан раньше кода игры');
+  /* следующая обычная сборка снова без номера */
+  execFileSync('node', ['tools/build-yandex.mjs', '--dev'], {cwd: root});
+  assert.ok(!readFileSync(root + 'dist/yandex/index.html', 'utf8').includes('ORANGERY_YM_ID='));
+});

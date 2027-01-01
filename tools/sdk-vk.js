@@ -16,7 +16,16 @@
      прежнюю не портят. У каждого вызова хранилища срок 10 секунд: площадка, которая замолчала, не останавливает следующие записи;
    - сворачивание в приложении VK: VKWebAppViewHide / VKWebAppViewRestore → пауза игры и звука. Свёрнутому приложению VK
      не отвечает, поэтому запись ждёт возвращения и уходит сразу после него;
-   - буфер обмена: VKWebAppCopyText.
+   - буфер обмена: VKWebAppCopyText;
+   - покупки: VKWebAppShowOrderBox {type:'item', item}. У VK нет ни каталога, ни списка покупок на стороне страницы: товары, цены
+     и подтверждение платежа живут на сервере разработчика (адрес обратного вызова в настройках приложения). Поэтому покупки
+     выключены, пока владелец страницы не задал window.ORANGERY_VK_SHOP — список {id, price}, например
+     [{id:'noads', price:'15 голосов'}]. Без списка getPayments отклоняется, и магазина в игре нет. Купленное игра записывает
+     в сохранение игрока; отметкой покупки служит номер заказа VK. Там, где VK окно оплаты не поддерживает (по документации оно есть
+     на Android, в мобильной и настольной веб-версии), магазина тоже нет.
+     Известное ограничение: оплаченный товар выдаётся по ответу окна оплаты. Если страница закрылась между списанием и ответом,
+     восстановить покупку со стороны страницы нечем: перед включением покупок сервер платежей должен уметь отдавать
+     незавершённые заказы, а getPurchases здесь — запрашивать их.
    Ярлыка на рабочий стол у VK в таком виде нет: игра его не предлагает. */
 (function (root) {
   'use strict';
@@ -154,6 +163,10 @@
       }, fail);
     }
 
+    /* товары, заданные владельцем страницы: только записи с названием товара и ценой строкой */
+    var shop = (Array.isArray(opt.shop) ? opt.shop : []).filter(function (x) { return x && typeof x.id === 'string' && x.id && typeof x.price === 'string' && x.price; })
+      .map(function (x) { return {id: x.id, price: x.price}; });
+
     var lang = 'ru';
     try { var m = /[?&]vk_language=([a-z]{2})/i.exec(String(opt.search || '')); if (m) lang = m[1].toLowerCase(); } catch (e) {}
 
@@ -171,7 +184,27 @@
       },
       on: function (name, fn) { (handlers[name] = handlers[name] || []).push(fn); },
       off: function (name, fn) { handlers[name] = (handlers[name] || []).filter(function (f) { return f !== fn; }); },
-      getPlayer: function () { return Promise.resolve(player); }
+      getPlayer: function () { return Promise.resolve(player); },
+      getPayments: function () {
+        if (!shop.length) return Promise.reject(new Error('vk: покупки не настроены'));
+        var can = true;
+        try { if (typeof bridge.supports === 'function') can = !!bridge.supports('VKWebAppShowOrderBox'); } catch (e) {}
+        if (!can) return Promise.reject(new Error('vk: окно оплаты здесь не поддерживается'));
+        return Promise.resolve({
+          getCatalog: function () { return Promise.resolve(shop.map(function (x) { return {id: x.id, title: '', description: '', price: x.price, priceValue: '', priceCurrencyCode: ''}; })); },
+          /* непогашенных покупок на стороне страницы у VK нет: купленное уже лежит в записи игрока */
+          getPurchases: function () { return Promise.resolve([]); },
+          consumePurchase: function () { return Promise.resolve(); },
+          purchase: function (o) {
+            var id = String(o && o.id || '');
+            if (!shop.some(function (x) { return x.id === id; })) return Promise.reject(new Error('vk: такого товара нет'));
+            return send('VKWebAppShowOrderBox', {type: 'item', item: id}).then(function (r) {
+              if (!r || !r.success || !r.order_id) throw new Error('vk: покупка не состоялась');
+              return {productID: id, purchaseToken: 'vk' + r.order_id};
+            });
+          }
+        });
+      }
     };
 
     /* свернули: игра на паузе, запись ждёт. Вернули: запись, которая ждала, уходит без задержки.
@@ -203,6 +236,6 @@
   /* для проверок: фабрика доступна, только если её попросили */
   if (root.__shimTest) root.__vkShim = make;
   if (root.vkBridge && typeof root.vkBridge.send === 'function') {
-    root.YaGames = make(root.vkBridge, {search: root.location ? root.location.search : ''});
+    root.YaGames = make(root.vkBridge, {search: root.location ? root.location.search : '', shop: root.ORANGERY_VK_SHOP});
   }
 })(typeof window !== 'undefined' ? window : globalThis);

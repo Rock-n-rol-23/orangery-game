@@ -312,3 +312,54 @@ test('буфер обмена: согласие и отказ площадки',
   await (await boot(fake())).sdk.clipboard.writeText('сад');
   await assert.rejects((await boot(fake({copy: false}))).sdk.clipboard.writeText('сад'));
 });
+
+test('покупки: без списка товаров магазина нет', async () => {
+  const b = fake(), {sdk} = await boot(b);
+  await assert.rejects(sdk.getPayments(), /не настроены/);
+  for (const shop of [null, 'строка', [], [{id: 'noads'}], [{price: '5'}], [null, 7]]) {
+    const r = await boot(fake(), {shop});
+    await assert.rejects(r.sdk.getPayments(), /не настроены/);
+  }
+  assert.ok(names(b).indexOf('VKWebAppShowOrderBox') < 0, 'окно оплаты не открывалось');
+});
+
+test('покупки: список товаров задан — каталог, покупка через окно VK, отметкой служит номер заказа', async () => {
+  const b = fake();
+  b.order = name => name === 'VKWebAppShowOrderBox';
+  const send0 = b.send;
+  b.send = (name, p) => name === 'VKWebAppShowOrderBox' ? (b.log.push([name, p]), Promise.resolve({success: true, order_id: 777})) : send0(name, p);
+  const {sdk} = await boot(b, {shop: [{id: 'noads', price: '15 голосов'}, {id: 'cans5', price: '5 голосов'}, {id: 'bad'}]});
+  const pay = await sdk.getPayments();
+  const cat = await pay.getCatalog();
+  assert.deepEqual(cat.map(x => [x.id, x.price]), [['noads', '15 голосов'], ['cans5', '5 голосов']]);
+  assert.deepEqual(await pay.getPurchases(), []);
+  const r = await pay.purchase({id: 'cans5'});
+  assert.deepEqual(r, {productID: 'cans5', purchaseToken: 'vk777'});
+  assert.deepEqual(b.log.filter(x => x[0] === 'VKWebAppShowOrderBox').map(x => x[1]), [{type: 'item', item: 'cans5'}]);
+  await pay.consumePurchase(r.purchaseToken);
+  /* товара нет в списке: окно оплаты не открывается */
+  await assert.rejects(pay.purchase({id: 'shovels3'}), /такого товара нет/);
+  await assert.rejects(pay.purchase({}), /такого товара нет/);
+  assert.equal(b.log.filter(x => x[0] === 'VKWebAppShowOrderBox').length, 1);
+});
+
+test('покупки: VK не поддерживает окно оплаты на этом устройстве — магазина нет', async () => {
+  const b = fake();
+  b.supports = name => name !== 'VKWebAppShowOrderBox';
+  const {sdk} = await boot(b, {shop: [{id: 'noads', price: '15 голосов'}]});
+  await assert.rejects(sdk.getPayments(), /не поддерживается/);
+  /* supports бросает ошибку: считаем, что окно есть, отказ придёт от самого окна */
+  const c = fake();
+  c.supports = () => { throw new Error('x'); };
+  assert.equal(typeof (await (await boot(c, {shop: [{id: 'noads', price: '1'}]})).sdk.getPayments()).purchase, 'function');
+});
+
+test('покупки: игрок закрыл окно оплаты или VK ответил отказом — покупки нет', async () => {
+  for (const answer of [() => Promise.reject(new Error('закрыто')), () => Promise.resolve({success: false}), () => Promise.resolve({success: true}), () => Promise.resolve(null)]) {
+    const b = fake(), send0 = b.send;
+    b.send = (name, p) => name === 'VKWebAppShowOrderBox' ? answer() : send0(name, p);
+    const {sdk} = await boot(b, {shop: [{id: 'noads', price: '15 голосов'}]});
+    const pay = await sdk.getPayments();
+    await assert.rejects(pay.purchase({id: 'noads'}));
+  }
+});

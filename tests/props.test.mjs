@@ -196,14 +196,14 @@ test('adTool: null, если спасает уже то, что в руках, �
   for (let i = 0; i < 2000; i++) {
     const s = {
       on: R.chance(0.8), mode: R.chance(0.7) ? 'free' : 'daily', tut: R.chance(0.2),
-      adCans: R.ri(4), fails: R.ri(4), cans: R.ri(3), shovels: R.ri(3),
+      adCans: R.ri(6), fails: R.ri(4), cans: R.ri(3), shovels: R.ri(3),
       hasEmpty: R.chance(0.5), digs: R.pick([0, 1, 2, 3, 4, Infinity]),
     };
     const msg = `seed=${SEED} case=${i} s=${JSON.stringify(s)}`;
     if (!adOpen(s)) { assert.equal(adTool(s), null, msg); closed++; checked++; }
     if (rescue(s)) { assert.equal(adTool(s), null, msg); rescued++; checked++; }
   }
-  for (const over of [{mode: 'daily'}, {tut: true}, {adCans: 2}, {fails: 2}, {on: false}]) {
+  for (const over of [{mode: 'daily'}, {tut: true}, {adCans: 4}, {fails: 2}, {on: false}]) {
     const s = Object.assign({on: true, mode: 'free', tut: false, adCans: 0, fails: 0, cans: 0, shovels: 0, hasEmpty: true, digs: 5}, over);
     assert.equal(adOpen(s), false, JSON.stringify(over));
     assert.equal(adTool(s), null, JSON.stringify(over));

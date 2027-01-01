@@ -3,13 +3,20 @@
 
    Настройки: localStorage['mock-sdk'] = JSON
      init:  'ok' | 'hang' | 'fail'          запуск SDK
-     ads:   'ok' | 'fail' | 'close' | 'silent' | 'late'
-            реклама: показ / ошибка / закрыта без награды и без показа / площадка молчит / открывается через 1,5 с
+     ads:   'ok' | 'fail' | 'close' | 'early' | 'silent' | 'late'
+            реклама: показ / ошибка / закрыта без награды и без показа / открылась и закрыта до награды / площадка молчит /
+            открывается через 1,5 с
      cloud: 'ok' | 'fail' | 'slow' | 'bad'  облако: работает / ошибка / ответ через 6 с / мусор вместо записи
      ls:    'off'                           localStorage бросает исключения (как в частном режиме)
      lang:  'ru'
      shortcut: 'ok' | 'no' | 'reject' | 'fail'
             ярлык: можно и игрок согласен / площадка не разрешает / игрок отказался / вызов падает
+     lb:    'ok' | 'anon' | 'fail'          таблица рекордов: работает / игрок не вошёл (метод недоступен) / вызов падает
+     pay:   'off' | 'ok' | 'fail' | 'cancel' | 'empty'
+            покупки: не настроены (по умолчанию) / работают / каталог не отвечает / игрок закрыл окно оплаты / каталог пуст
+     hint:  {adGap: 0, ads: false, board: 'имя'}
+            подсказки переходника площадки (поле orangery у объекта SDK): свой промежуток рекламы, рекламы нет, имя таблицы рекордов
+   Рекорды, отправленные в таблицу: __mock.scores. Покупки, которые ещё не погашены: localStorage['mock-pay'].
    Облако лежит в localStorage['mock-cloud']. Журнал вызовов: window.__mock.log. */
 (function () {
   const RAW = Storage.prototype, get = RAW.getItem, set = RAW.setItem, del = RAW.removeItem, ls = window.localStorage;
@@ -49,8 +56,8 @@
   function show(kind, cb) {
     emit('game_api_pause');
     cb.onOpen && cb.onOpen();
-    plate(kind === 'rew' ? 'макет: ролик за награду' : 'макет: реклама между забегами', 1200, () => {
-      if (kind === 'rew' && cb.onRewarded) cb.onRewarded();
+    plate(kind === 'rew' ? 'макет: ролик за награду' : 'макет: реклама между забегами', opt.ads === 'early' ? 500 : 1200, () => {
+      if (kind === 'rew' && cb.onRewarded && opt.ads !== 'early') cb.onRewarded();
       cb.onClose && cb.onClose(true);
       emit('game_api_resume');
     });
@@ -94,8 +101,48 @@
         return Promise.resolve();
       }
     },
-    on(name, fn) { (handlers[name] = handlers[name] || []).push(fn); },
-    off(name, fn) { handlers[name] = (handlers[name] || []).filter(f => f !== fn); },
+    isAvailableMethod(name) {
+      log.push('avail:' + name);
+      return Promise.resolve(name === 'leaderboards.setScore' ? opt.lb !== 'anon' : true);
+    },
+    leaderboards: {
+      setScore(name, score) {
+        log.push('lb.setScore');
+        if (opt.lb === 'fail' || opt.lb === 'anon') return Promise.reject(new Error('макет: таблица рекордов недоступна'));
+        __mock.scores.push({name, score});
+        return Promise.resolve();
+      }
+    },
+    /* покупки. Окно оплаты — плашка на секунду; купленное лежит в mock-pay, пока игра его не погасит */
+    getPayments(o) {
+      log.push('getPayments');
+      if (!opt.pay || opt.pay === 'off') return Promise.reject(new Error('макет: покупки не настроены'));
+      const owned = () => { try { return JSON.parse(rd('mock-pay') || '[]') || []; } catch (e) { return []; } };
+      const item = (id, title, n) => ({id, title, description: '', price: n + ' YAN', priceValue: String(n), priceCurrencyCode: 'YAN', getPriceCurrencyImage: () => ''});
+      return Promise.resolve({
+        getCatalog() {
+          log.push('pay.catalog');
+          if (opt.pay === 'fail') return Promise.reject(new Error('макет: каталог недоступен'));
+          return Promise.resolve(opt.pay === 'empty' ? [] : [item('noads', 'Без рекламы', 49), item('cans5', '5 леек', 19), item('shovels3', '3 лопатки', 19), item('chest', 'Чужой товар', 5)]);
+        },
+        getPurchases() { log.push('pay.purchases'); return opt.pay === 'fail' ? Promise.reject(new Error('макет: покупки недоступны')) : Promise.resolve(owned()); },
+        purchase(p) {
+          log.push('pay.purchase:' + (p && p.id));
+          if (opt.pay === 'fail') return Promise.reject(new Error('макет: оплата не прошла'));
+          if (opt.pay === 'cancel') return new Promise((res, rej) => later(300, () => rej(new Error('макет: окно оплаты закрыто'))));
+          return new Promise(res => plate('макет: оплата ' + p.id, 900, () => {
+            const x = {productID: p.id, purchaseToken: 'mock-' + Date.now() + '-' + Math.floor(Math.random() * 1e6)};
+            wr('mock-pay', JSON.stringify(owned().concat([x])));
+            res(x);
+          }));
+        },
+        consumePurchase(token) {
+          log.push('pay.consume');
+          wr('mock-pay', JSON.stringify(owned().filter(x => x.purchaseToken !== token)));
+          return Promise.resolve();
+        }
+      });
+    },
     getPlayer() {
       log.push('getPlayer');
       const player = {
@@ -124,13 +171,16 @@
     }
   };
 
+  if (opt.hint) ysdk.orangery = opt.hint;
+
   const __mock = window.__mock = {
-    log, opt, writes: [],
+    /* opt — настройки макета: поведение рекламы можно сменить на ходу (__mock.opt.ads = 'fail') */
+    log, opt, writes: [], scores: [],
     get playing() { return playing; },
     pause(v) { emit(v ? 'game_api_pause' : 'game_api_resume'); },
     /* настройка на следующий запуск: __mock.set({ads:'close'}) и перезагрузка */
     set(o) { wr('mock-sdk', JSON.stringify(Object.assign({}, cfg, o))); },
-    reset() { try { del.call(ls, 'mock-sdk'); del.call(ls, 'mock-cloud'); } catch (e) {} },
+    reset() { try { del.call(ls, 'mock-sdk'); del.call(ls, 'mock-cloud'); del.call(ls, 'mock-pay'); } catch (e) {} },
     cloud(v) { if (v === undefined) { try { return JSON.parse(rd('mock-cloud') || 'null'); } catch (e) { return null; } } wr('mock-cloud', JSON.stringify(v)); }
   };
 

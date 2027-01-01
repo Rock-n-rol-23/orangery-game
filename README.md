@@ -6,6 +6,12 @@
 
 **Играть: https://rock-n-rol-23.github.io/orangery-game/**
 
+*Orangery: Garden Merge* is a calm merge puzzle about a garden under a glass dome: place shapes of sprouts,
+join three matching plants into a bud, a flower and a rare lotus. No timer. The game speaks Russian, English
+and Brazilian Portuguese: it picks the language itself, and you can switch it in Settings
+([English](https://rock-n-rol-23.github.io/orangery-game/?lang=en),
+[Português](https://rock-n-rol-23.github.io/orangery-game/?lang=pt)).
+
 ![Оранжерея на компьютере](screens/desktop.jpg)
 
 <img src="screens/phone.jpg" alt="Оранжерея на телефоне" width="320">
@@ -17,6 +23,16 @@
 
 Игра открывается прямо в браузере, на телефоне и на компьютере, в любой ориентации. Устанавливать
 ничего не нужно, прогресс сохраняется на устройстве.
+
+![Три языка: русский, английский, португальский](screens/langs.jpg)
+
+## Языки
+
+Русский, английский и бразильский португальский. Язык выбирается при запуске в таком порядке: параметр
+адреса `?lang=ru|en|pt`, выбор игрока в настройках, язык площадки, язык браузера. Если язык не русский
+и игре не знаком, включается английский. Все надписи лежат в одном словаре `I18N` внутри `index.html`;
+тест `tests/i18n.test.mjs` следит, чтобы в трёх языках были одни и те же ключи, а в коде не было
+надписей мимо словаря.
 
 ## Как играть
 
@@ -50,9 +66,12 @@ npm start
 | Команда | Что делает |
 |---|---|
 | `npm start` | Игра из исходника на http://localhost:8080/ |
-| `npm test` | 176 тестов логики, раскладки, подсказок и сборок (`node --test`) |
+| `npm test` | 304 теста логики, словаря, раскладки, подсказок, переходников и сборок (`node --test`) |
 | `npm run build` | Сборка для Яндекс Игр: `dist/yandex/index.html` и архив `dist/orangery-yandex.zip` |
 | `npm run build:vk` | Сборка для VK Игр: `dist/vk/index.html` и архив `dist/orangery-vk.zip` |
+| `npm run build:poki` | Сборка для Poki: `dist/poki/index.html` и архив `dist/orangery-poki.zip` |
+| `npm run build:cg` | Сборка для CrazyGames: `dist/cg/index.html` и архив `dist/orangery-cg.zip`. С ключом `-- --basic` — сборка без рекламы для первого этапа на площадке: `dist/orangery-cg-basic.zip` |
+| `GD_GAME_ID=… npm run build:gd` | Сборка для GameDistribution: `dist/gd/index.html` и архив `dist/orangery-gd.zip`. Без идентификатора игры архив называется `orangery-gd-NO-ID.zip` и годится только для проверки |
 | `npm run dev` | Сборка для Яндекс Игр с макетом SDK на http://localhost:8770/ |
 | `npm run dev:vk` | Сборка для VK Игр с макетом VK Bridge на http://localhost:8771/ |
 | `npm run phone` | То же, что `dev`, но игра видна с телефона в той же сети Wi-Fi |
@@ -63,13 +82,32 @@ npm start
 |---|---|
 | `index.html` | Игра: правила, рисунки растений, сцена, звук, сохранение, слой площадки |
 | `preview.html` | Страница предпросмотра: игра в рамках телефона и компьютера |
-| `tests/` | Тесты. Чистая логика берётся прямо из `index.html` (`tests/pure.mjs`) |
-| `tools/build-yandex.mjs`, `tools/build-vk.mjs` | Сборки для площадок. Исходный `index.html` они не меняют |
-| `tools/sdk-vk.js` | Переходник: изображает SDK Яндекс Игр поверх VK Bridge, чтобы слой площадки в игре был один |
-| `tools/mock-sdk.js`, `tools/mock-vk.js`, `tools/vk-host.html` | Макеты площадок для проверки без настоящего кабинета |
+| `tests/` | Тесты. Чистая логика берётся прямо из `index.html` (`tests/pure.mjs`); `tests/contract.test.mjs` соединяет переходники площадок с настоящим слоем площадки игры |
+| `tools/build-*.mjs` | Сборки для Яндекс Игр, VK Игр, Poki, CrazyGames и GameDistribution. Исходный `index.html` они не меняют, служебный блок проверки из сборок вырезается |
+| `tools/sdk-vk.js`, `tools/sdk-poki.js`, `tools/sdk-cg.js`, `tools/sdk-gd.js` | Переходники: изображают SDK Яндекс Игр поверх SDK другой площадки, чтобы слой площадки в игре был один |
+| `tools/mock-*.js`, `tools/vk-host.html` | Макеты площадок для проверки без настоящего кабинета |
+| `docs/storefront.md` | Что готовить для карточки игры на каждой площадке: размеры картинок и видео, названия и описания на трёх языках, настройки рекордов и покупок |
+| `docs/analytics.md` | События воронки, выгрузка через `?analytics=1`, подключение Яндекс Метрики |
+| `tools/sweep.py`, `tools/check-meta.py`, `tools/audit.js`, `tools/quiet.py` | Проверки в браузере (Python и Playwright, браузер без звука): вёрстка во всех окнах на трёх языках и сценарии рекламы, покупок, второго шанса |
 | `tools/stamp.mjs` | Отметка сборки и самообновление открытой страницы |
 | `tools/desk-check.js` | Проверка раскладки на компьютере из консоли браузера |
 | `tools/serve.mjs` | Маленький статический сервер для разработки |
+
+## Площадки
+
+Игра знает только один интерфейс площадки — тот, что у SDK Яндекс Игр. Для остальных площадок сборка
+встраивает переходник, который отвечает игре теми же вызовами.
+
+| Площадка | Что подключено |
+|---|---|
+| Яндекс Игры | загрузка и ход игры, реклама между забегами и за награду, облачные сохранения, пауза, ярлык, таблица рекордов, покупки |
+| VK Игры | VK Bridge: реклама, облако в два набора с контрольной суммой, сворачивание; покупки включаются списком товаров |
+| Poki | `gameLoadingFinished`, `gameplayStart/Stop`, `commercialBreak`, `rewardedBreak`, события в `measure` |
+| CrazyGames | SDK v3: `requestAd('midgame' / 'rewarded')`, `gameplayStart/Stop`, `happytime`, настройка звука площадки, модуль данных; выключенная реклама (`adsDisabled`) убирает из игры кнопки за ролик |
+| GameDistribution | `gdsdk.showAd()` и `showAd('rewarded')` с подгрузкой `preloadAd`, реклама перед игрой по нажатию «Начать», пауза по `SDK_GAME_PAUSE` / `SDK_GAME_START` |
+
+В настоящих кабинетах Poki, CrazyGames и GameDistribution сборки ещё не проверялись: они сверены
+с документацией площадок и проходят тесты на макетах SDK.
 
 ## Из чего сделано
 

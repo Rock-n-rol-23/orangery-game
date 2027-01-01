@@ -79,13 +79,13 @@ test('реклама между забегами: не чаще раза в тр
   assert.equal(g({on: true, tut: true, lastAdAt: 0}, t), false);
 });
 
-test('лейка за ролик: свободная игра, два за забег, два отказа подряд, есть пустая клетка', () => {
+test('лейка за ролик: свободная игра, четыре за забег, два отказа подряд, есть пустая клетка', () => {
   const ok = {on: true, mode: 'free', tut: false, adCans: 0, fails: 0, hasEmpty: true}, c = PURE.canOffer;
-  assert.equal(PURE.AD_CANS, 2);
+  assert.equal(PURE.AD_CANS, 4);
   assert.equal(PURE.AD_FAILS, 2);
   assert.equal(c(ok), true);
   assert.equal(c({...ok, adCans: 1, fails: 1}), true);
-  for (const off of [{on: false}, {mode: 'daily'}, {tut: true}, {adCans: 2}, {fails: 2}, {hasEmpty: false}]) assert.equal(c({...ok, ...off}), false, JSON.stringify(off));
+  for (const off of [{on: false}, {mode: 'daily'}, {tut: true}, {adCans: 4}, {fails: 2}, {hasEmpty: false}]) assert.equal(c({...ok, ...off}), false, JSON.stringify(off));
 });
 
 /* раскладка: поле 390×844 встаёт по ширине окна; если окно ниже, сверху и снизу срезается пустое место (не больше 118 и 34 единиц) */
@@ -196,7 +196,7 @@ test('ролик за инструмент: общий предел и усло�
   const ok = {on: true, mode: 'free', tut: false, adCans: 0, fails: 0}, o = PURE.adOpen;
   assert.equal(o(ok), true);
   assert.equal(o({...ok, adCans: 1, fails: 1}), true);
-  for (const off of [{on: false}, {mode: 'daily'}, {tut: true}, {adCans: 2}, {fails: 2}]) assert.equal(o({...ok, ...off}), false, JSON.stringify(off));
+  for (const off of [{on: false}, {mode: 'daily'}, {tut: true}, {adCans: 4}, {fails: 2}]) assert.equal(o({...ok, ...off}), false, JSON.stringify(off));
 });
 
 test('ролик за инструмент: какой предложить, когда то, что в руках, не спасает', () => {
@@ -216,7 +216,7 @@ test('ролик за инструмент: какой предложить, к�
   }
   assert.equal(t({...ok, cans: 1}), null, 'лейка в руках уже спасает');
   assert.equal(t({...ok, hasEmpty: false, shovels: 1, digs: 1}), null, 'лопатка в руках уже спасает');
-  for (const off of [{on: false}, {mode: 'daily'}, {tut: true}, {adCans: 2}, {fails: 2}]) assert.equal(t({...ok, ...off}), null, JSON.stringify(off));
+  for (const off of [{on: false}, {mode: 'daily'}, {tut: true}, {adCans: 4}, {fails: 2}]) assert.equal(t({...ok, ...off}), null, JSON.stringify(off));
 });
 
 test('лопатка: число из сохранения приводится к 0…2, старая запись без поля даёт ноль', () => {
