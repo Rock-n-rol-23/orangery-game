@@ -2250,7 +2250,7 @@ async function playStep(s){
   const power=big?3:Math.min(3,s.combo);
   FX.hit(i,s.res?(s.res.v&&'ryb'.indexOf(s.res.v)>=0?s.res.v:s.res.sp):'w',power);shove(i,power);buzz(big?[14,30,22]:10);
   if(!s.res){SND.play('clear');FX.rise(26);}
-  else if(s.res.st===4){SND.play('lotus');stats.lotus++;track('lotus_made',{n:stats.lotus});FX.rise(22);cheer(i);gainCan(i);}
+  else if(s.res.st===4){SND.play('lotus');stats.lotus++;track('lotus_made',{n:stats.lotus});FX.rise(22);cheer(i);gainCan();}
   else SND.play('merge',s.res.st,s.combo);
   if(!RM&&big)scr.animate([{transform:'translate(0,0)'},{transform:'translate(-4px,2px)'},{transform:'translate(3px,-3px)'},{transform:'translate(-3px,-1px)'},{transform:'translate(2px,2px)'},{transform:'translate(0,0)'}],{duration:340,easing:'ease-out'});
   else if(!RM&&s.combo>=3)scr.animate([{transform:'scale(1)'},{transform:'scale(1.022)'},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});
@@ -2786,7 +2786,7 @@ function loadRun(raw){
 }
 function clearUI(){
   busy=false;over=false;overHid=false;slept=false;lastTry=null;modal=null;drag=null;swap=false;dig=false;digG.innerHTML='';stuck=false;undoRec=null;overCard=null;stageQueue=[];gv++;runId++;
-  overG.style.display='none';overG.innerHTML='';cardOn(false);dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
+  overG.style.display='none';overG.innerHTML='';cardOn(false);dragG.innerHTML='';toastQ.length=0;fxG.innerHTML='';showPreview(null);
   if(tourS){tourBack={first:tourS.first};tourEnd(true,true);}
   /* подсказка о гербарии, которую пересборка экрана застала в очереди или в первую секунду показа, остаётся ждать: её повод — первая находка —
      повторится нескоро. Гербарий отмена хода не откатывает, так что подсказка остаётся правдой; если запись игрока заменили пустой,
@@ -3109,14 +3109,12 @@ function renderLabel(){
     +(stuck?`<g id="giveup" class="btn" role="button" tabindex="0" aria-label="${TR('giveUpAria')}"><rect class="ring" x="281" y="603" width="88" height="44" rx="22" style="fill:transparent"/><text class="link" x="325" y="630" text-anchor="middle" style="${fill('muted-low')}">${TR('giveUp')}</text></g>`:'');
 }
 /* лейка: заменить неудобную фигуру на одну из двух. Одна в начале забега, ещё дают за лотос, за цель, за новую ступень и за задание дня (см. taskGift).
-   Больше трёх не копится: лишняя даёт 75 очков (PURE.canGain) и подпись над клеткой at (без клетки — над серединой грядки).
+   Больше трёх не копится: лишняя даёт 75 очков (PURE.canGain) и строку в полосе сообщений (toast).
    Это единственное место, где лейка начисляется за события забега (лейку за задание дня выдаёт taskGift, она при полном запасе ждёт). Возвращает 'can', 'bonus' или null (в обучении) */
-let bonusUp=0;
-function gainCan(at){
+function gainCan(){
   if(tut)return null;
   const r=PURE.canGain(cans);
-  /* за один ход лишних леек бывает несколько (лотос, цель, ступень): подписи встают лесенкой, а не одна на другую */
-  if(r.bonus){const k=bonusUp++;setTimeout(()=>{bonusUp=Math.max(0,bonusUp-1);},1300);setScore(score+r.bonus,true);flyScore(at==null?12:at,TR('cansFull',{n:r.bonus}),-22-15*k,1300);SND.play('bonus');return 'bonus';}
+  if(r.bonus){setScore(score+r.bonus,true);toast(TR('cansFull',{n:r.bonus}));SND.play('bonus');return 'bonus';}
   cans=r.cans;renderLabel();toast(TR('plusCan'));
   const el=$('can');if(el&&!RM)el.animate([{transform:'scale(1)'},{transform:desktop?'scale(1.08)':'scale(1.2)'},{transform:'scale(1)'}],{duration:340,easing:'ease-out'});
   return 'can';
@@ -3705,7 +3703,7 @@ function tutSet(){
 }
 function tutStart(){
   mode='free';store('orangery-run',null);renderSeed();
-  closeCard();over=false;overHid=false;slept=false;overCard=null;busy=false;drag=null;dragG.innerHTML='';fxG.innerHTML='';showPreview(null);
+  closeCard();over=false;overHid=false;slept=false;overCard=null;busy=false;drag=null;dragG.innerHTML='';toastQ.length=0;fxG.innerHTML='';showPreview(null);
   undoRec=null;tut={n:0,phase:'do',turned:false};ev={next:6,idx:0,bfly:null,gold:false,intro:''};renderEvt();renderLabel();renderGoals();setScore(0);tutSet();
 }
 function tutDone(){
@@ -3737,7 +3735,7 @@ const hintState=()=>({seen:hintSeen(),learning:!!tut||LS.get('orangery-tut')!=='
 function hintMark(id){const l=hintSeen();if(l.indexOf(id)<0){l.push(id);store('orangery-hints',PURE.hintNorm(l));}}
 const hintBusy=()=>!!(modal||tourS||over||drag||busy||hintOn||paused);
 /* всплывающая строка ещё на экране: подсказка ждёт, пока та погаснет (на низком экране они встают в одно и то же место) */
-const toastOn=()=>!!fxG.querySelector('.toast');
+const toastOn=()=>toastQ.length>0||!!fxG.querySelector('.toast');
 function hint(id){
   if(!PURE.hintDue(id,hintState()))return;
   if(hintBusy()||toastOn()){if(hintQ.indexOf(id)<0)hintQ.push(id);if(!hintBusy())hintLater(700);return;}
@@ -4099,10 +4097,21 @@ window.addEventListener('hashchange',()=>{const h=location.hash.replace('#','');
 
 $('defs').innerHTML=`<defs><clipPath id="arch"><path d="${ARCH}"/></clipPath><clipPath id="photo"><rect x="91" y="221" width="208" height="208" rx="5"/></clipPath><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7"/><feColorMatrix type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 0.1"/></filter></defs>`;
 /* короткая подпись под кнопкой: что именно сейчас включено */
+const TOAST_ROWS=3,TOAST_MS=1500,toastQ=[];
 function toast(text){
-  const olds=[...fxG.querySelectorAll('.toast')];if(olds.length>=3)olds.shift().remove();olds.forEach(o=>o.removeAttribute('id'));
-  const t=document.createElementNS(NS,'text');t.id='toast';t.setAttribute('x',369);t.setAttribute('y',(desktop?276:LAY.top>60?282:108+LAY.top)+olds.length*20);t.setAttribute('text-anchor','end');t.setAttribute('class','pop toast');t.setAttribute('data-fit','346');t.setAttribute('style','font-size:14px');t.textContent=text;fxG.appendChild(t);
-  t.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.75},{opacity:0}],{duration:1500,fill:'forwards'});setTimeout(()=>{if(t.parentNode)t.remove();},1550);
+  if(toastQ.length>=TOAST_ROWS*2)toastQ.shift();
+  toastQ.push(text);toastPump();
+}
+function toastPump(){
+  while(toastQ.length){
+    const used=[...fxG.querySelectorAll('.toast')].map(o=>+o.getAttribute('data-row'));
+    let row=0;while(used.indexOf(row)>=0)row++;
+    if(row>=TOAST_ROWS)return;
+    const t=document.createElementNS(NS,'text');
+    t.setAttribute('x',369);t.setAttribute('y',(desktop?276:LAY.top>60?282:108+LAY.top)+row*20);t.setAttribute('text-anchor','end');t.setAttribute('class','pop toast');t.setAttribute('data-row',row);t.setAttribute('data-fit','346');t.setAttribute('style','font-size:14px');t.textContent=toastQ.shift();fxG.appendChild(t);
+    t.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.75},{opacity:0}],{duration:TOAST_MS,fill:'forwards'});
+    setTimeout(()=>{t.remove();toastPump();},TOAST_MS+50);
+  }
 }
 /* подгонка надписей: перевод бывает длиннее русского текста, под который рассчитаны плашки. Надпись, которой тесно, уменьшается
    (не ниже 72% кегля), а если и этого мало, сжимается по ширине. Место надписи задаёт data-fit на ней самой (ширина),
