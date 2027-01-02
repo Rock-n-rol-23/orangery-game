@@ -53,6 +53,32 @@ test('GamePix: звук площадки глушит игру и не сним�
   assert.equal(g.ev.at(-1), 'unmute');
 });
 
+test('GamePix: обработчики pause, resume, soundOn и soundOff объявлены так, как их ищет SDK', async () => {
+  const g = await boot();
+  for (const name of ['pause', 'resume', 'soundOn', 'soundOff']) {
+    assert.equal(typeof g.mock.sdk.on[name], 'function', 'GamePix.on.' + name);
+    assert.equal(g.mock.sdk[name], g.mock.sdk.on[name], 'GamePix.' + name);
+  }
+  await g.ready();
+  for (const name of ['soundOff', 'pause', 'resume', 'soundOn']) g.mock.emit(name);
+  assert.deepEqual(g.mock.bad, []);
+  assert.deepEqual(g.ev, ['mute', 'mute', 'pause', 'mute', 'resume', 'unmute']);
+  const bare = fake();
+  bare.emit('soundOff');
+  assert.deepEqual(bare.bad, ['GamePix.soundOff has not been declared']);
+});
+
+test('GamePix: у SDK нет объекта on — обработчики всё равно объявлены', async () => {
+  const mock = fake(), win = new EventTarget(), doc = new EventTarget(), ev = [];
+  doc.getElementById = () => null;
+  delete mock.sdk.on;
+  win.addEventListener('orangery:mute', e => ev.push(e.detail.on ? 'mute' : 'unmute'));
+  await make(mock.sdk, {win, doc}).init();
+  assert.equal(typeof mock.sdk.on.soundOff, 'function');
+  mock.sdk.soundOff(); mock.sdk.soundOn();
+  assert.deepEqual(ev, ['mute', 'unmute']);
+});
+
 test('GamePix: пауза и продолжение не зависят от повторов', async () => {
   const g = await boot();
   await g.ready();
