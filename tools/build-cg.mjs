@@ -13,7 +13,10 @@ import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dev = process.argv.includes('--dev'), basic = process.argv.includes('--basic');
-const name = basic ? 'cg-basic' : 'cg', zip = 'dist/orangery-' + name + '.zip';
+const outArg = process.argv.find(a => a.startsWith('--out='));
+const DIST = (outArg ? outArg.slice('--out='.length) : 'dist').replace(/\/+$/, '') + '/';
+if (!/^dist\/([A-Za-z0-9._-]+\/)*$/.test(DIST) || DIST.includes('..')) throw new Error('--out: папка должна лежать внутри dist');
+const name = basic ? 'cg-basic' : 'cg', zip = DIST + 'orangery-' + name + '.zip';
 /* переходник читает это до запуска SDK: рекламы в игре нет */
 const flag = basic ? '<script>window.ORANGERY_ADS=false;</script>\n' : '';
 /* async: если сервер площадки не отвечает, страница не ждёт его, а рисует игру. onerror: переходник сразу узнаёт об отказе */
@@ -34,16 +37,16 @@ const out = page(SDK + '\n' + flag + '<script>' + shim + '</script>').replace(de
 for (const bad of ['build-check', 'orangery-build', '<debug>', '__orangery']) if (out.includes(bad)) throw new Error('в сборку попало лишнее: ' + bad);
 
 /* убираются только свои прежние результаты: обычная сборка и сборка первого этапа лежат рядом и друг друга не трогают */
-for (const p of ['dist/' + name, zip].concat(dev ? ['dist/cg-dev'] : [])) rmSync(root + p, {recursive: true, force: true});
-mkdirSync(root + 'dist/' + name, {recursive: true});
-writeFileSync(root + 'dist/' + name + '/index.html', out);
+for (const p of [DIST + name, zip].concat(dev ? [DIST + 'cg-dev'] : [])) rmSync(root + p, {recursive: true, force: true});
+mkdirSync(root + DIST + name, {recursive: true});
+writeFileSync(root + DIST + name + '/index.html', out);
 /* -j: без каталогов, index.html в корне архива; -X: без служебных полей macOS */
-execFileSync('zip', ['-j', '-X', '-q', root + zip, root + 'dist/' + name + '/index.html']);
+execFileSync('zip', ['-j', '-X', '-q', root + zip, root + DIST + name + '/index.html']);
 
 if (dev) {
-  mkdirSync(root + 'dist/cg-dev', {recursive: true});
-  writeFileSync(root + 'dist/cg-dev/index.html', page('<script src="mock-cg.js"></script>\n' + flag + '<script src="sdk-cg.js"></script>'));
-  copyFileSync(root + 'tools/mock-cg.js', root + 'dist/cg-dev/mock-cg.js');
-  copyFileSync(root + 'tools/sdk-cg.js', root + 'dist/cg-dev/sdk-cg.js');
+  mkdirSync(root + DIST + 'cg-dev', {recursive: true});
+  writeFileSync(root + DIST + 'cg-dev/index.html', page('<script src="mock-cg.js"></script>\n' + flag + '<script src="sdk-cg.js"></script>'));
+  copyFileSync(root + 'tools/mock-cg.js', root + DIST + 'cg-dev/mock-cg.js');
+  copyFileSync(root + 'tools/sdk-cg.js', root + DIST + 'cg-dev/sdk-cg.js');
 }
-console.log('собрано: dist/' + name + '/index.html, ' + zip + (dev ? ', dist/cg-dev/' : ''));
+console.log('собрано: ' + DIST + name + '/index.html, ' + zip + (dev ? ', ' + DIST + 'cg-dev/' : ''));

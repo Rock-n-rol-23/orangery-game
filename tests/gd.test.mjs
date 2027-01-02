@@ -5,6 +5,7 @@ import {readFileSync, existsSync, mkdirSync, writeFileSync, rmSync} from 'node:f
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {PURE} from './pure.mjs';
+import {testOut} from './build-out.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 globalThis.__shimTest = true;
@@ -348,7 +349,7 @@ test('в странице: нажатие игрока (касание или к
 
 /* ---- сборка ---- */
 /* сборки тестов идут в свою папку: готовый архив в dist/ они не трогают */
-const OUT = 'dist/gd-test-' + process.pid + '/';
+const OUT = testOut('gd-test-');
 const build = (args = [], env = {}) => {
   const e = Object.assign({}, process.env, env); if (!('GD_GAME_ID' in env)) delete e.GD_GAME_ID;
   return spawnSync('node', ['tools/build-gd.mjs', '--out=' + OUT, ...args], {cwd: root, env: e, encoding: 'utf8'});
@@ -375,7 +376,7 @@ test('сборка: настройки, переходник и SDK на мес�
 });
 
 test('идентификатор: переменная, ключ главнее, предупреждения нет; странный не принимается; чужие папки целы', () => {
-  const A = 'a'.repeat(32), B = 'b'.repeat(32), other = root + 'dist/gd-test-neighbour';
+  const A = 'a'.repeat(32), B = 'b'.repeat(32), other = root + OUT + 'gd-test-neighbour';
   mkdirSync(other, {recursive: true}); writeFileSync(other + '/x', '1');
   try {
     const real = existsSync(root + 'dist/orangery-gd.zip') ? readFileSync(root + 'dist/orangery-gd.zip') : null;
@@ -389,7 +390,7 @@ test('идентификатор: переменная, ключ главнее,
     assert.notEqual(spawnSync('node', ['tools/build-gd.mjs', '--out=../x'], {cwd: root, encoding: 'utf8'}).status, 0, 'папка вне dist не принимается');
     assert.ok(existsSync(other + '/x'));
     assert.deepEqual(existsSync(root + 'dist/orangery-gd.zip') ? readFileSync(root + 'dist/orangery-gd.zip') : null, real, 'готовый архив в dist тесты не трогают');
-  } finally { rmSync(other, {recursive: true, force: true}); rmSync(root + OUT, {recursive: true, force: true}); }
+  } finally { rmSync(other, {recursive: true, force: true}); }
 });
 
 test('переходник можно встроить: нет закрывающего тега скрипта, есть строгий режим', () => {

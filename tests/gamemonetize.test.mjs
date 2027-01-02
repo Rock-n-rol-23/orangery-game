@@ -5,6 +5,7 @@ import {readFileSync, existsSync, mkdirSync, writeFileSync, rmSync} from 'node:f
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {PURE} from './pure.mjs';
+import {testOut} from './build-out.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 globalThis.__shimTest = true;
@@ -352,7 +353,7 @@ test('в странице: тег SDK не загрузился — реклам
   assert.deepEqual(sent.slice(2), ['orangery:ads:true', 'orangery:ads:false']);
 });
 
-const OUT = 'dist/gamemonetize-test-' + process.pid + '/';
+const OUT = testOut('gamemonetize-test-');
 const build = (args = [], env = {}) => {
   const e = Object.assign({}, process.env, env); if (!('GAMEMONETIZE_GAME_ID' in env)) delete e.GAMEMONETIZE_GAME_ID;
   return spawnSync('node', ['tools/build-gamemonetize.mjs', '--out=' + OUT, ...args], {cwd: root, env: e, encoding: 'utf8'});
@@ -374,7 +375,7 @@ test('сборка: настройки, переходник и загрузчи
     assert.ok(out.includes("title:'Orangery',") && !out.includes('Garden Merge'), 'английский заголовок страницы и после запуска игры — Orangery');
     assert.ok(out.includes("title:'Оранжерея'") && out.includes("ru:'Русский',en:'English',pt:'Português'"), 'русский и португальский остаются в настройках');
     for (const s of ['__orangery', 'build-check', 'orangery-build', '<debug>', 'mock-gamemonetize', '__mock', 'GD_OPTIONS', 'gdsdk', 'main.min.js', 'PokiSDK', 'poki-sdk',
-      'vkBridge', 'GamePix', 'crazygames-sdk', 'src="/sdk.js"', 'mc.yandex', 'ORANGERY_YM_ID=', 'preconnect', 'dns-prefetch', '<iframe', 'gamemonetize.com/guides']) {
+      'vkBridge', 'GamePix', 'gamepush', 'onGPInit', 'crazygames-sdk', 'src="/sdk.js"', 'mc.yandex', 'ORANGERY_YM_ID=', 'preconnect', 'dns-prefetch', '<iframe', 'gamemonetize.com/guides']) {
       assert.ok(!out.includes(s), 'лишнее: ' + s);
     }
     const urls = [...new Set(out.match(/(?:https?:|wss?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"'`<>)]*/gi))];
@@ -391,7 +392,7 @@ test('сборка: настройки, переходник и загрузчи
 });
 
 test('идентификатор: переменная, ключ главнее, предупреждения нет; странный не принимается; старые архивы убираются; чужие папки целы', () => {
-  const A = 'Game_id-1', B = 'b'.repeat(32), other = root + 'dist/gamemonetize-test-neighbour';
+  const A = 'Game_id-1', B = 'b'.repeat(32), other = root + OUT + 'gamemonetize-test-neighbour';
   mkdirSync(other, {recursive: true}); writeFileSync(other + '/x', '1');
   try {
     const ready = root + 'dist/orangery-gamemonetize.zip', real = existsSync(ready) ? readFileSync(ready) : null;
@@ -413,7 +414,7 @@ test('идентификатор: переменная, ключ главнее,
 
 test('обычные сборки о GameMonetize не знают: в исходнике и в сборках других площадок его нет', () => {
   assert.ok(!/gamemonetize|SDK_OPTIONS/i.test(src));
-  for (const f of ['build-yandex.mjs', 'build-vk.mjs', 'build-poki.mjs', 'build-cg.mjs', 'build-gd.mjs', 'build-gamepix.mjs']) assert.ok(!/gamemonetize/i.test(read('tools/' + f)), f);
+  for (const f of ['build-yandex.mjs', 'build-vk.mjs', 'build-poki.mjs', 'build-cg.mjs', 'build-gd.mjs', 'build-gamepix.mjs', 'build-gamepush.mjs']) assert.ok(!/gamemonetize/i.test(read('tools/' + f)), f);
 });
 
 test('переходник и макет можно встроить: нет закрывающего тега скрипта, есть строгий режим', () => {

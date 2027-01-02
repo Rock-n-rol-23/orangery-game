@@ -5,12 +5,14 @@ import {readFileSync, existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {PURE as P} from './pure.mjs';
 import {SDK_URL, CONFIG} from '../tools/build-gamepix.mjs';
+import {testOut} from './build-out.mjs';
 
 globalThis.__shimTest = true;
 await import('../tools/sdk-gamepix.js');
 await import('../tools/mock-gamepix.js');
 const make = globalThis.__gamepixShim, fake = globalThis.__gamepixMock;
 const root = fileURLToPath(new URL('..', import.meta.url));
+const OUT = testOut('gamepix-test-');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const read = f => readFileSync(root + f, 'utf8');
 const zipList = f => execFileSync('unzip', ['-Z1', root + f], {encoding: 'utf8'}).trim().split('\n');
@@ -177,9 +179,9 @@ test('GamePix: частоту показов держит игра: раз в 18
 
 test('сборка GamePix: настройки и SDK раньше игры, чужих адресов нет, в архиве один index.html, исходник цел', () => {
   const src = read('index.html');
-  execFileSync('node', ['tools/build-gamepix.mjs', '--dev'], {cwd: root});
+  execFileSync('node', ['tools/build-gamepix.mjs', '--dev', '--out=' + OUT], {cwd: root});
   assert.equal(read('index.html'), src);
-  const page = read('dist/gamepix/index.html');
+  const page = read(OUT + 'gamepix/index.html');
   const head = CONFIG + '\n<script src="' + SDK_URL + '"></script>\n<script>';
   assert.equal(page.split(head).length, 2);
   assert.equal(page.indexOf('<script'), page.indexOf(head));
@@ -188,13 +190,13 @@ test('сборка GamePix: настройки и SDK раньше игры, ч�
   assert.deepEqual(own(page).filter(u => !own(src).includes(u)), [SDK_URL]);
   assert.ok(!/__orangery|<debug>|build-check|orangery-build|mock-gamepix/.test(page));
   assert.ok(page.includes('<title>Orangery</title>'));
-  assert.deepEqual(zipList('dist/orangery-gamepix.zip'), ['index.html']);
-  const dev = read('dist/gamepix-dev/index.html');
-  assert.ok(dev.includes('<script src="mock-gamepix.js"></script>\n<script src="sdk-gamepix.js"></script>') && existsSync(root + 'dist/gamepix-dev/mock-gamepix.js'));
+  assert.deepEqual(zipList(OUT + 'orangery-gamepix.zip'), ['index.html']);
+  const dev = read(OUT + 'gamepix-dev/index.html');
+  assert.ok(dev.includes('<script src="mock-gamepix.js"></script>\n<script src="sdk-gamepix.js"></script>') && existsSync(root + OUT + 'gamepix-dev/mock-gamepix.js'));
 });
 
 test('сборки других площадок о GamePix не знают', () => {
   assert.ok(!/gamepix/i.test(read('index.html')));
-  for (const name of ['yandex', 'vk', 'cg', 'poki', 'gd']) assert.ok(!/gamepix/i.test(read('tools/build-' + name + '.mjs')), name);
-  for (const name of ['vk', 'cg', 'poki', 'gd']) assert.ok(!/gamepix/i.test(read('tools/sdk-' + name + '.js')), name);
+  for (const name of ['yandex', 'vk', 'cg', 'poki', 'gd', 'gamepush']) assert.ok(!/gamepix/i.test(read('tools/build-' + name + '.mjs')), name);
+  for (const name of ['vk', 'cg', 'poki', 'gd', 'gamepush', 'gamemonetize']) assert.ok(!/gamepix/i.test(read('tools/sdk-' + name + '.js')), name);
 });

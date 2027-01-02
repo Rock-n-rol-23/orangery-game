@@ -4,8 +4,10 @@ import {readFileSync, existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {PURE} from './pure.mjs';
+import {testOut} from './build-out.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const OUT = testOut('sdk-test-');
 const src = readFileSync(root + 'index.html', 'utf8');
 const from = src.indexOf('const PF=(()=>{'), to = src.indexOf('\n})();\n', from);
 assert.ok(from > 0 && to > from, 'слой площадки в index.html не найден');
@@ -88,13 +90,13 @@ test('без рекламы площадки ролик за инструмен�
 });
 
 test('CrazyGames Basic: в сборке нет рекламы, кнопки ролика от этого не рисуются', () => {
-  execFileSync('node', ['tools/build-cg.mjs', '--basic'], {cwd: root});
-  const basic = readFileSync(root + 'dist/cg-basic/index.html', 'utf8');
+  execFileSync('node', ['tools/build-cg.mjs', '--basic', '--out=' + OUT], {cwd: root});
+  const basic = readFileSync(root + OUT + 'cg-basic/index.html', 'utf8');
   assert.ok(basic.includes('<script>window.ORANGERY_ADS=false;</script>'));
   assert.ok(!readFileSync(root + 'index.html', 'utf8').includes('ORANGERY_ADS=false'));
   assert.ok(src.includes("PF.ads!==false") && src.includes('function adsGone()') && src.includes("const reviveOk=()=>!!over&&mode==='free'&&!tut&&!revived&&PF.on&&PF.ads!==false"));
   assert.ok(src.includes("on:PF.on&&PF.ads!==false"));
   assert.ok(basic.includes("PF.ads!==false") && basic.includes('function adsGone()') && basic.includes('window.ORANGERY_ADS=false'));
   assert.ok(!basic.includes('id="revive"') || basic.includes('PF.ads!==false'));
-  assert.ok(existsSync(root + 'dist/orangery-cg-basic.zip'));
+  assert.ok(existsSync(root + OUT + 'orangery-cg-basic.zip'));
 });
