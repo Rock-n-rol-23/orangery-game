@@ -177,3 +177,34 @@ test('игра слушает сообщение площадки «реклам
   assert.ok(src.includes("window.addEventListener('orangery:ads'") && src.includes('function adsGone()'));
   for (const hint of ['o.either', 'w.full', 'w.rew', 'o.ads===false', 'o.adGap']) assert.ok(PF_CODE.includes(hint), hint);
 });
+
+await import('../tools/sdk-gamepix.js');
+await import('../tools/mock-gamepix.js');
+const gamepixRig = o => { const m = globalThis.__gamepixMock({time: 15, ...o}); return {m, shim: globalThis.__gamepixShim(m.sdk, {win: new EventTarget(), doc: new EventTarget(), wait: 300, tail: 40})}; };
+
+test('GamePix + PF: показ, награда, ранний выход, отсутствие рекламы и порядок событий площадки', async () => {
+  const a = gamepixRig(), {PF, pauses} = await layer(a.shim);
+  assert.deepEqual([PF.gap, PF.either, PF.patience], [undefined, false, {full: 1300, rew: 1300}]);
+  PF.ready(); PF.play(true);
+  await until(() => a.m.log.includes('gameStart'), 'gameStart после loaded');
+  assert.equal(await PF.fullscreen(), true);
+  assert.equal(await PF.rewarded(), 'rewarded');
+  assert.deepEqual(pauses, ['pause:ad', 'resume:ad', 'pause:ad', 'resume:ad']);
+  assert.deepEqual(a.m.log, ['loading:10', 'loading:60', 'loading:100', 'loaded', 'gameStart', 'interstitial', 'pause', 'resume', 'reward', 'pause', 'resume']);
+  assert.deepEqual(a.m.bad, []);
+  const early = gamepixRig({ads: 'cancel'}), e = await layer(early.shim);
+  e.PF.ready(); await until(() => early.m.log.includes('loaded'), 'loaded'); await sleep(40);
+  assert.equal(await e.PF.rewarded(), 'closed');
+  const none = gamepixRig({ads: 'nofill'}), n = await layer(none.shim);
+  n.PF.ready(); await until(() => none.m.log.includes('loaded'), 'loaded'); await sleep(40);
+  assert.equal(await n.PF.fullscreen(), false);
+  assert.equal(await n.PF.rewarded(), 'error');
+  assert.deepEqual(n.pauses, []);
+});
+
+test('GamePix + PF: пауза площадки вне показа ставит игру на паузу и снимает её', async () => {
+  const a = gamepixRig(), {PF, pauses} = await layer(a.shim);
+  PF.ready();
+  a.m.emit('pause'); a.m.emit('resume');
+  assert.deepEqual(pauses, ['pause:pf', 'resume:pf']);
+});
