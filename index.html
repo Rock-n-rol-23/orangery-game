@@ -559,7 +559,7 @@ const PURE=(()=>{
   const langOf=(v,other)=>{v=String(v==null?'':v).trim().toLowerCase().slice(0,2);return !v?null:LANGS.indexOf(v)>=0?v:other||null;};
   /* выбор языка при старте: адрес (?lang=) → сохранённый выбор игрока → площадка → браузер. Параметр адреса с незнакомым языком пропускается;
      площадка и браузер с незнакомым языком дают английский. Если не известно ничего, язык русский */
-  const pickLang=s=>langOf(s.url)||langOf(s.saved)||langOf(s.pf,'en')||langOf(s.nav,'en')||'ru';
+  const pickLang=s=>langOf(s.lock)||langOf(s.url)||langOf(s.saved)||langOf(s.pf,'en')||langOf(s.nav,'en')||'ru';
   /* надпись по ключу: подставляет {имена} из v. Нет ключа в языке — берётся русская, нет и её — сам ключ */
   const tx=(k,v)=>{let s=I18N[LANG][k];if(s===undefined)s=I18N.ru[k];if(s===undefined)return k;
     return v&&typeof s==='string'?s.replace(/\{(\w+)\}/g,(m,n)=>v[n]===undefined?m:v[n]):s;};
@@ -1005,7 +1005,7 @@ const LS=(()=>{
 /* язык определяется до того, как нарисована сцена: адрес (?lang=), сохранённый выбор игрока, браузер.
    Площадка отвечает позже: её язык учитывает langSync, когда SDK готов */
 const urlLang=()=>{try{return new URLSearchParams(location.search).get('lang');}catch(e){return null;}};
-const langSrc=pf=>{const s={url:urlLang(),saved:LS.get('orangery-lang'),pf:pf||null,nav:null};
+const langSrc=(pf,lock)=>{const s={lock:lock||null,url:urlLang(),saved:LS.get('orangery-lang'),pf:pf||null,nav:null};
   /* язык в адресе сильнее сохранённого выбора, пока игрок не выбрал язык при этом же адресе: площадка может сама дописывать lang
      к адресу игры, и тогда выбор в настройках сбрасывался бы при каждой перезагрузке */
   if(s.url&&s.saved&&LS.get('orangery-lang-url')===s.url)s.url=null;
@@ -1548,7 +1548,7 @@ const buzz=v=>{try{if(SND.mode&&navigator.vibrate&&(!navigator.userActivation||n
 /* ---------- звук: всё синтезируется на месте, файлов нет ---------- */
 const SND=(()=>{
   /* три положения: 2 звук и музыка, 1 звуки без музыки, 0 тишина. Выбираются в настройках */
-  let ac=null,B=null,mode=2,musT=0,nextT=0,stepN=0,bed=null;
+  let ac=null,B=null,mode=2,musT=0,nextT=0,stepN=0,bed=null,noFx=false,noMus=false;
   try{const m=localStorage.getItem('orangery-snd2');if(m!==null)mode=+m===1?1:+m>0?2:0;}catch(e){}
   const hz=m=>440*Math.pow(2,(m-69)/12);
   /* пентатоника от до первой октавы: любые её ноты согласны со всеми аккордами фона */
@@ -1640,11 +1640,11 @@ const SND=(()=>{
     ui:(b,t)=>blip(b,t,700,700,.02,.035)
   };
   function bedOn(){
-    if(!wet||(VIEW&&VIEW.big)||bed||!ac||ac.state!=='running')return;
+    if(noFx||!wet||(VIEW&&VIEW.big)||bed||!ac||ac.state!=='running')return;
     const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=B.nb;s.loop=true;f.type='bandpass';f.frequency.value=2600;f.Q.value=.6;g.gain.value=.025;
     s.connect(f);f.connect(g);g.connect(B.m);s.start();bed=s;
   }
-  function wake(){bedOn();clearInterval(musT);musT=0;if(mode===2){musT=setInterval(tick,200);tick();}}
+  function wake(){bedOn();clearInterval(musT);musT=0;if(mode===2&&!noMus){musT=setInterval(tick,200);tick();}}
   /* held: игра на паузе (реклама, скрытая вкладка) — звук не просыпается ни от хода, ни от нажатия */
   let held=false;
   function ensure(){
@@ -1656,7 +1656,7 @@ const SND=(()=>{
   return {
     get mode(){return mode;},
     get held(){return held;},
-    play(name,a,b){if(!ensure()||ac.state!=='running')return;try{S[name](B,ac.currentTime+.004,a,b);}catch(e){}},
+    play(name,a,b){if(noFx||!ensure()||ac.state!=='running')return;try{S[name](B,ac.currentTime+.004,a,b);}catch(e){}},
     unlock(){if(ensure()&&ac.state==='running'&&!musT)wake();},
     /* сменилось время суток: звук переходит к новому за пару секунд */
     retheme(){if(!B)return;try{const tn=toneOf(themeId),t=B.c.currentTime;B.tone.frequency.setTargetAtTime(tn.f,t,.8);B.padf.frequency.setTargetAtTime(tn.pad,t,.8);B.out.gain.setTargetAtTime(tn.g,t,.8);}catch(e){}},
@@ -1664,6 +1664,7 @@ const SND=(()=>{
       if(!mode){clearInterval(musT);musT=0;if(ac)ac.suspend().catch(()=>{});}
       else if(ensure()&&ac.state==='running')wake();
       return mode;},
+    ext(fx,mus){const ch=noFx!==!!fx||noMus!==!!mus;noFx=!!fx;noMus=!!mus;if(noFx&&bed){try{bed.stop();}catch(e){}bed=null;}if(ch&&ac&&ac.state==='running')wake();},
     hidden(h){held=!!h;if(!ac)return;if(h)ac.suspend().catch(()=>{});else if(mode)ac.resume().then(wake).catch(()=>{});},
     /* проверка без динамиков: звуки и 32 секунды музыки считаются в память, возвращаются пик и средняя громкость */
     async test(){
@@ -1751,7 +1752,7 @@ const PF=(()=>{
     /* переходник площадки может подсказать: adGap — свой промежуток между показами (0: площадка сама решает, показывать ли рекламу), ads:false — рекламы нет,
        either — в одном перерыве либо реклама между забегами, либо ролик «играть дальше», но не оба (правило площадки),
        wait {full, rew} — сколько ждать открытия рекламы (площадка, которая отвечает всегда, просит не отпускать игру раньше ответа) */
-    try{const o=y.orangery||{},w=o.wait||{};if(o.adGap>=0)api.gap=+o.adGap;if(o.ads===false)api.ads=false;if(o.either)api.either=true;if(w.full>0)api.patience.full=+w.full;if(w.rew>0)api.patience.rew=+w.rew;}catch(e){}
+    try{const o=y.orangery||{},w=o.wait||{};if(o.adGap>=0)api.gap=+o.adGap;if(o.langLock)api.langLock=String(o.langLock);if(o.ads===false)api.ads=false;if(o.either)api.either=true;if(w.full>0)api.patience.full=+w.full;if(w.rew>0)api.patience.rew=+w.rew;}catch(e){}
     try{y.on('game_api_pause',()=>{if(pauseFn)pauseFn(true,'pf');});y.on('game_api_resume',()=>{if(pauseFn)pauseFn(false,'pf');});}catch(e){}
     if(wantReady)api.ready();
     if(wantPlay!==null)api.play(wantPlay);
@@ -1759,7 +1760,7 @@ const PF=(()=>{
   }
   const api={
     /* pending: SDK подключён к странице, но ещё не ответил */
-    on:false,pending:false,lang:'',gap:undefined,ads:true,either:false,patience:{full:12000,rew:20000},
+    on:false,pending:false,lang:'',langLock:'',gap:undefined,ads:true,either:false,patience:{full:12000,rew:20000},
     /* никогда не отклоняется: если площадка молчит дольше WAIT, игра стартует без неё */
     init(){
       const Y=window.YaGames;
@@ -3423,7 +3424,7 @@ function settingsCard(still){
     +cap(Y+82,TR('sound'))+group(TR('sound'),seg('snd:2',50,Y+92,64,TR('sndAll'),m===2,TR('sndAllAria'))+seg('snd:1',122,Y+92,124,TR('sndNoMusic'),m===1,TR('sndNoMusicAria'))+seg('snd:0',254,Y+92,86,TR('sndOff'),m===0,TR('sndOffAria')))
     +cap(Y+154,TR('tod'))+group(TR('tod'),seg('th:auto',50,Y+164,112,TR('byClock'),themePref==='auto',TR('todAria',{x:TR('byClock')}))+ORDER.map((id,i)=>dot(id,195+i*42,Y+181,themePref===id)).join(''))
     +cap(Y+226,TR('gfx'))+group(TR('gfx'),seg('gfx:0',50,Y+236,141,TR('gfxFull'),!lite,TR('gfxAria',{x:TR('gfxFull')}))+seg('gfx:1',199,Y+236,141,TR('gfxLite'),lite,TR('gfxAria',{x:TR('gfxLite')})))
-    +cap(Y+298,TR('lang'))+group(TR('lang'),PURE.LANGS.map((l,i)=>seg('lang:'+l,50+i*99,Y+308,92,PURE.LANG_NAMES[l],PURE.lang()===l,TR('langAria',{x:PURE.LANG_NAMES[l]}))).join(''))
+    +cap(Y+298,TR('lang'))+(PF.langLock?line(Y+332,15,'over-ink',PURE.LANG_NAMES[PURE.lang()],500):group(TR('lang'),PURE.LANGS.map((l,i)=>seg('lang:'+l,50+i*99,Y+308,92,PURE.LANG_NAMES[l],PURE.lang()===l,TR('langAria',{x:PURE.LANG_NAMES[l]}))).join('')))
     +(tut?item('srules',50,Y+368,290,TR('rules'),TR('rulesAria'))
          :(inD?(over?item('srules',50,Y+368,290,TR('rules'),TR('rulesAria')):item('stour',50,Y+368,290,TR('tour'),TR('tourAria'))):(over?item('srules',50,Y+368,141,TR('rules'),TR('rulesAria')):item('stour',50,Y+368,141,TR('tour'),TR('tourAria')))+item('sretut',199,Y+368,141,armId==='sretut'?TR('pressAgain'):TR('tutorial'),armId==='sretut'?TR('armTut'):TR('redoTut'),armId==='sretut'))
           +item('srestart',50,Y+412,290,armId==='srestart'?TR('pressAgain'):inD?TR('restartTask'):TR('restartRun'),armId==='srestart'?TR(inD?'armTry':'armRun'):inD?TR('restartTaskAria'):TR('restartRun'),armId==='srestart')
@@ -3986,7 +3987,7 @@ function act(el){
     const key=el.dataset.set,k=key.split(':')[0],v=key.split(':')[1],had=overG.contains(document.activeElement);
     if(k==='snd'){SND.set(+v);if(+v)setTimeout(()=>SND.play('ui'),140);}
     else if(k==='th')setThemePref(v);
-    else if(k==='lang'){if(v!==PURE.lang()){PURE.setLang(v);LS.set('orangery-lang',v);put('orangery-lang-url',urlLang());applyLang();}}
+    else if(k==='lang'){if(!PF.langLock&&v!==PURE.lang()){PURE.setLang(v);LS.set('orangery-lang',v);put('orangery-lang-url',urlLang());applyLang();}}
     else if(k==='gfx'&&(v==='1')!==lite){lite=v==='1';try{localStorage.setItem('orangery-lite',lite?'1':'0');}catch(e){}scr.classList.toggle('lite',lite);stage.classList.toggle('lite',lite);par(0,0);resize();}
     armId='';settingsCard(true);
     if(had){const f=overG.querySelector(`[data-set="${key}"]`);if(f)f.focus();}
@@ -4170,7 +4171,7 @@ function applyLang(){
   fitAll();
 }
 /* площадка сообщила язык (сразу или с опозданием): он учитывается, если игрок не выбрал язык сам и его нет в адресе */
-function langSync(){const l=PURE.pickLang(langSrc(PF.lang));if(l!==PURE.lang()){PURE.setLang(l);applyLang();if(modal==='settings')settingsCard(true);}}
+function langSync(){const l=PURE.pickLang(langSrc(PF.lang,PF.langLock));if(l!==PURE.lang()){PURE.setLang(l);applyLang();if(modal==='settings')settingsCard(true);}else if(PF.langLock&&modal==='settings')settingsCard(true);}
 /* настройки устройства читаются сразу, сцена рисуется сразу; данные игрока читает boot(), когда ответит площадка */
 let seen=false;
 try{lite=localStorage.getItem('orangery-lite')==='1';}catch(e){}
@@ -4199,7 +4200,7 @@ window.addEventListener('keydown',e=>{
   if(e.key===' '||e.key==='Spacebar'||e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='PageUp'||e.key==='PageDown'||e.key==='Home'||e.key==='End')e.preventDefault();
 },true);
 document.addEventListener('visibilitychange',()=>{setPaused(document.hidden,'tab');if(document.hidden&&booted)PF.push(localRec,true);});
-window.addEventListener('orangery:mute',e=>{extMute=!!(e.detail&&e.detail.on);SND.hidden(paused||extMute);});
+window.addEventListener('orangery:mute',e=>{const d=e.detail||{};extMute=!!d.on;SND.ext(d.sfx,d.music);SND.hidden(paused||extMute);});
 /* площадка сообщила на ходу, что рекламы у неё нет (например, она выключена до полного запуска игры): всё, что просит ролик,
    убирается сразу, а не остаётся нерабочим до второго отказа. Событие orangery:ads {on} шлёт переходник площадки */
 window.addEventListener('orangery:ads',e=>{
