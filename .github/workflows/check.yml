@@ -17,6 +17,7 @@ jobs:
       - run: npm run build:cg
       - run: npm run build:cg -- --basic
       - run: npm run build:poki
+      - run: npm run build:gamepix
       - uses: actions/upload-artifact@v4
         with:
           name: platform-archives
@@ -27,3 +28,4 @@ jobs:
             dist/orangery-cg.zip
             dist/orangery-cg-basic.zip
             dist/orangery-poki.zip
+            dist/orangery-gamepix.zip
