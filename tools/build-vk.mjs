@@ -11,6 +11,9 @@ import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dev = process.argv.includes('--dev');
+const outArg = process.argv.find(a => a.startsWith('--out='));
+const DIST = (outArg ? outArg.slice('--out='.length) : 'dist').replace(/\/+$/, '') + '/';
+if (!/^dist\/([A-Za-z0-9._-]+\/)*$/.test(DIST) || DIST.includes('..')) throw new Error('--out: папка должна лежать внутри dist');
 /* библиотека лежит в репозитории как есть; сумма не даёт незаметно подменить файл */
 const BRIDGE = 'tools/vendor/vk-bridge-3.1.0.min.js', BRIDGE_SHA = '715c31f8794386a5701786e67a3d9d244890ac43e34e7a16a871b0eaf3d01f97';
 
@@ -28,18 +31,18 @@ const page = head => src.replace(viewport, m => m + '\n' + head).replace(title, 
 /* служебные ручки для проверки (window.__orangery) нужны только сборке с макетом */
 const out = page('<script>' + bridge + '</script>\n<script>' + shim + '</script>').replace(debug, '');
 
-for (const p of ['dist/vk', 'dist/vk-dev', 'dist/orangery-vk.zip']) rmSync(root + p, {recursive: true, force: true});
-mkdirSync(root + 'dist/vk', {recursive: true});
-writeFileSync(root + 'dist/vk/index.html', out);
+for (const p of [DIST + 'vk', DIST + 'vk-dev', DIST + 'orangery-vk.zip']) rmSync(root + p, {recursive: true, force: true});
+mkdirSync(root + DIST + 'vk', {recursive: true});
+writeFileSync(root + DIST + 'vk/index.html', out);
 /* -j: без каталогов, index.html в корне архива; -X: без служебных полей macOS */
-execFileSync('zip', ['-j', '-X', '-q', root + 'dist/orangery-vk.zip', root + 'dist/vk/index.html']);
+execFileSync('zip', ['-j', '-X', '-q', root + DIST + 'orangery-vk.zip', root + DIST + 'vk/index.html']);
 
 if (dev) {
-  mkdirSync(root + 'dist/vk-dev', {recursive: true});
-  writeFileSync(root + 'dist/vk-dev/index.html', page('<script src="mock-vk.js"></script>\n<script src="sdk-vk.js"></script>'));
-  copyFileSync(root + 'tools/mock-vk.js', root + 'dist/vk-dev/mock-vk.js');
-  copyFileSync(root + 'tools/sdk-vk.js', root + 'dist/vk-dev/sdk-vk.js');
+  mkdirSync(root + DIST + 'vk-dev', {recursive: true});
+  writeFileSync(root + DIST + 'vk-dev/index.html', page('<script src="mock-vk.js"></script>\n<script src="sdk-vk.js"></script>'));
+  copyFileSync(root + 'tools/mock-vk.js', root + DIST + 'vk-dev/mock-vk.js');
+  copyFileSync(root + 'tools/sdk-vk.js', root + DIST + 'vk-dev/sdk-vk.js');
   /* стенд: настоящая сборка dist/vk в рамке, страница отвечает ей вместо vk.com */
-  copyFileSync(root + 'tools/vk-host.html', root + 'dist/vk-dev/host.html');
+  copyFileSync(root + 'tools/vk-host.html', root + DIST + 'vk-dev/host.html');
 }
-console.log('собрано: dist/vk/index.html, dist/orangery-vk.zip' + (dev ? ', dist/vk-dev/' : ''));
+console.log('собрано: ' + DIST + 'vk/index.html, ' + DIST + 'orangery-vk.zip' + (dev ? ', ' + DIST + 'vk-dev/' : ''));

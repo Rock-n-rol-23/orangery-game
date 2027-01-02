@@ -10,6 +10,9 @@ import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dev = process.argv.includes('--dev');
+const outArg = process.argv.find(a => a.startsWith('--out='));
+const DIST = (outArg ? outArg.slice('--out='.length) : 'dist').replace(/\/+$/, '') + '/';
+if (!/^dist\/([A-Za-z0-9._-]+\/)*$/.test(DIST) || DIST.includes('..')) throw new Error('--out: папка должна лежать внутри dist');
 const SDK = 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js', TITLE = 'Orangery';
 
 const src = readFileSync(root + 'index.html', 'utf8'), shim = readFileSync(root + 'tools/sdk-poki.js', 'utf8');
@@ -24,16 +27,16 @@ const page = head => src.replace(viewport, m => m + '\n' + head).replace(title, 
 const out = page('<script src="' + SDK + '"></script>\n<script>' + shim + '</script>').replace(debug, '');
 for (const bad of ['<debug>', '__orangery', 'build-check', 'orangery-build']) if (out.includes(bad)) throw new Error('в сборку для Poki попало лишнее: ' + bad);
 
-for (const p of ['dist/poki', 'dist/poki-dev', 'dist/orangery-poki.zip']) rmSync(root + p, {recursive: true, force: true});
-mkdirSync(root + 'dist/poki', {recursive: true});
-writeFileSync(root + 'dist/poki/index.html', out);
+for (const p of [DIST + 'poki', DIST + 'poki-dev', DIST + 'orangery-poki.zip']) rmSync(root + p, {recursive: true, force: true});
+mkdirSync(root + DIST + 'poki', {recursive: true});
+writeFileSync(root + DIST + 'poki/index.html', out);
 /* -j: без каталогов, index.html в корне архива; -X: без служебных полей macOS */
-execFileSync('zip', ['-j', '-X', '-q', root + 'dist/orangery-poki.zip', root + 'dist/poki/index.html']);
+execFileSync('zip', ['-j', '-X', '-q', root + DIST + 'orangery-poki.zip', root + DIST + 'poki/index.html']);
 
 if (dev) {
-  mkdirSync(root + 'dist/poki-dev', {recursive: true});
-  writeFileSync(root + 'dist/poki-dev/index.html', page('<script src="mock-poki.js"></script>\n<script src="sdk-poki.js"></script>'));
-  copyFileSync(root + 'tools/mock-poki.js', root + 'dist/poki-dev/mock-poki.js');
-  copyFileSync(root + 'tools/sdk-poki.js', root + 'dist/poki-dev/sdk-poki.js');
+  mkdirSync(root + DIST + 'poki-dev', {recursive: true});
+  writeFileSync(root + DIST + 'poki-dev/index.html', page('<script src="mock-poki.js"></script>\n<script src="sdk-poki.js"></script>'));
+  copyFileSync(root + 'tools/mock-poki.js', root + DIST + 'poki-dev/mock-poki.js');
+  copyFileSync(root + 'tools/sdk-poki.js', root + DIST + 'poki-dev/sdk-poki.js');
 }
-console.log('собрано: dist/poki/index.html, dist/orangery-poki.zip' + (dev ? ', dist/poki-dev/' : ''));
+console.log('собрано: ' + DIST + 'poki/index.html, ' + DIST + 'orangery-poki.zip' + (dev ? ', ' + DIST + 'poki-dev/' : ''));

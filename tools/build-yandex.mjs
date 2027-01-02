@@ -10,6 +10,9 @@ import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dev = process.argv.includes('--dev');
+const outArg = process.argv.find(a => a.startsWith('--out='));
+const DIST = (outArg ? outArg.slice('--out='.length) : 'dist').replace(/\/+$/, '') + '/';
+if (!/^dist\/([A-Za-z0-9._-]+\/)*$/.test(DIST) || DIST.includes('..')) throw new Error('--out: папка должна лежать внутри dist');
 const ymArg = process.argv.find(a => a.startsWith('--ym='));
 const ym = ymArg ? ymArg.slice(5) : '';
 if (ymArg && !/^[1-9]\d{4,11}$/.test(ym)) throw new Error('--ym: номер счётчика Метрики — только цифры, например --ym=12345678');
@@ -26,15 +29,15 @@ if (!debug.test(devOut)) throw new Error('в index.html нет блока меж
 const out = devOut.replace(debug, '');
 
 /* убираются только свои прежние результаты: рядом в dist лежат сборки для других площадок */
-for (const p of ['dist/yandex', 'dist/yandex-dev', 'dist/orangery-yandex.zip']) rmSync(root + p, {recursive: true, force: true});
-mkdirSync(root + 'dist/yandex', {recursive: true});
-writeFileSync(root + 'dist/yandex/index.html', out);
+for (const p of [DIST + 'yandex', DIST + 'yandex-dev', DIST + 'orangery-yandex.zip']) rmSync(root + p, {recursive: true, force: true});
+mkdirSync(root + DIST + 'yandex', {recursive: true});
+writeFileSync(root + DIST + 'yandex/index.html', out);
 /* -j: без каталогов, index.html в корне архива; -X: без служебных полей macOS */
-execFileSync('zip', ['-j', '-X', '-q', root + 'dist/orangery-yandex.zip', root + 'dist/yandex/index.html']);
+execFileSync('zip', ['-j', '-X', '-q', root + DIST + 'orangery-yandex.zip', root + DIST + 'yandex/index.html']);
 
 if (dev) {
-  mkdirSync(root + 'dist/yandex-dev', {recursive: true});
-  writeFileSync(root + 'dist/yandex-dev/index.html', devOut);
-  copyFileSync(root + 'tools/mock-sdk.js', root + 'dist/yandex-dev/sdk.js');
+  mkdirSync(root + DIST + 'yandex-dev', {recursive: true});
+  writeFileSync(root + DIST + 'yandex-dev/index.html', devOut);
+  copyFileSync(root + 'tools/mock-sdk.js', root + DIST + 'yandex-dev/sdk.js');
 }
-console.log('собрано: dist/orangery-yandex.zip' + (dev ? ', dist/yandex-dev/' : ''));
+console.log('собрано: ' + DIST + 'orangery-yandex.zip' + (dev ? ', ' + DIST + 'yandex-dev/' : ''));

@@ -4,11 +4,13 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync, existsSync, mkdirSync, writeFileSync, rmSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {PURE} from './pure.mjs';
+import {testOut} from './build-out.mjs';
 
 globalThis.__shimTest = true;
 await import('../tools/sdk-poki.js');
 const make = globalThis.__pokiShim;
 const root = fileURLToPath(new URL('..', import.meta.url));
+const OUT = testOut('poki-test-');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const never = () => new Promise(() => {});
 
@@ -215,10 +217,10 @@ test('стрелки, пробел и колесо не прокручивают
 });
 
 test('сборка для Poki: SDK и переходник на месте, лишнего нет, чужие папки целы', () => {
-  const alien = root + 'dist/poki-test-alien';
+  const alien = root + OUT + 'poki-test-alien';
   mkdirSync(alien, {recursive: true}); writeFileSync(alien + '/keep.txt', '1');
-  execFileSync('node', ['tools/build-poki.mjs', '--dev'], {cwd: root});
-  const out = readFileSync(root + 'dist/poki/index.html', 'utf8'), src = readFileSync(root + 'index.html', 'utf8');
+  execFileSync('node', ['tools/build-poki.mjs', '--dev', '--out=' + OUT], {cwd: root});
+  const out = readFileSync(root + OUT + 'poki/index.html', 'utf8'), src = readFileSync(root + 'index.html', 'utf8');
   const tag = '<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>';
   assert.equal(out.split(tag).length - 1, 1);
   assert.equal(out.match(/<script[^>]+src=/g).length, 1, 'других внешних скриптов нет');
@@ -226,11 +228,11 @@ test('сборка для Poki: SDK и переходник на месте, л�
   assert.ok(out.indexOf(tag) < shim && shim > 0 && shim < pf, 'порядок: SDK, переходник, игра');
   for (const bad of ['__orangery', 'build-check', 'orangery-build', '<debug>', 'mock-poki', '/sdk.js']) assert.ok(!out.includes(bad), bad);
   assert.match(out, /<title>Orangery<\/title>/);
-  assert.deepEqual(execFileSync('unzip', ['-Z1', root + 'dist/orangery-poki.zip']).toString().trim().split('\n'), ['index.html']);
+  assert.deepEqual(execFileSync('unzip', ['-Z1', root + OUT + 'orangery-poki.zip']).toString().trim().split('\n'), ['index.html']);
   assert.ok(!src.includes('poki-sdk.js') && src.includes('window.__orangery='), 'исходник не изменён');
   assert.equal(readFileSync(root + 'index.html', 'utf8'), src, 'исходник тот же до и после сборки');
-  const dev = readFileSync(root + 'dist/poki-dev/index.html', 'utf8');
+  const dev = readFileSync(root + OUT + 'poki-dev/index.html', 'utf8');
   assert.ok(dev.includes('<script src="mock-poki.js"></script>\n<script src="sdk-poki.js"></script>') && dev.includes('window.__orangery=') && !dev.includes('game-cdn.poki.com'));
-  assert.ok(existsSync(root + 'dist/poki-dev/mock-poki.js') && existsSync(root + 'dist/poki-dev/sdk-poki.js') && existsSync(alien + '/keep.txt'));
+  assert.ok(existsSync(root + OUT + 'poki-dev/mock-poki.js') && existsSync(root + OUT + 'poki-dev/sdk-poki.js') && existsSync(alien + '/keep.txt'));
   rmSync(alien, {recursive: true});
 });
