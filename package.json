@@ -11,6 +11,7 @@
     "build:cg": "node tools/build-cg.mjs",
     "build:gd": "node tools/build-gd.mjs",
     "build:gamepix": "node tools/build-gamepix.mjs",
+    "build:gamemonetize": "node tools/build-gamemonetize.mjs",
     "dev": "node tools/build-yandex.mjs --dev && node tools/serve.mjs dist/yandex-dev 8770",
     "dev:vk": "node tools/build-vk.mjs --dev && node tools/serve.mjs dist/vk-dev 8771",
     "phone": "node tools/build-yandex.mjs --dev && node tools/serve.mjs dist/yandex-dev 8770 --lan"
