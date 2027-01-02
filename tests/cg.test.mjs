@@ -4,11 +4,13 @@ import {readFileSync, existsSync, mkdirSync, writeFileSync, rmSync} from 'node:f
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
+import {testOut} from './build-out.mjs';
 
 globalThis.__shimTest = true;
 await import('../tools/sdk-cg.js');
 const make = globalThis.__cgShim;
 const root = fileURLToPath(new URL('..', import.meta.url));
+const OUT = testOut('cg-test-');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const cgError = code => ({code, message: 'проверка'});
 
@@ -294,31 +296,31 @@ test('гость вошёл посреди игры: чужая запись н�
 test('сборка: SDK и переходник раньше игры, служебного нет, в архиве один файл, исходник цел', () => {
   /* чужое в dist сборка не трогает. Сравнивать весь список dist до и после нельзя: тесты других площадок в это же время
      пересобирают свои папки, поэтому проверяется своя метка */
-  const alien = root + 'dist/cg-test-alien';
+  const alien = root + OUT + 'cg-test-alien';
   mkdirSync(alien, {recursive: true}); writeFileSync(alien + '/keep.txt', '1');
   const src = readFileSync(root + 'index.html', 'utf8');
-  execFileSync('node', ['tools/build-cg.mjs', '--dev'], {cwd: root});
+  execFileSync('node', ['tools/build-cg.mjs', '--dev', '--out=' + OUT], {cwd: root});
   assert.equal(readFileSync(root + 'index.html', 'utf8'), src, 'исходный index.html не изменён');
   assert.ok(existsSync(alien + '/keep.txt'), 'чужие сборки на месте');
-  const out = readFileSync(root + 'dist/cg/index.html', 'utf8');
+  const out = readFileSync(root + OUT + 'cg/index.html', 'utf8');
   const tag = out.indexOf('src="https://sdk.crazygames.com/crazygames-sdk-v3.js"'), shim = out.indexOf('root.YaGames = make('), game = out.indexOf('window.YaGames;');
   assert.ok(tag > 0 && tag < shim && shim < game, [tag, shim, game].join());
   assert.equal(out.split('crazygames-sdk-v3.js"').length, 2, 'тег SDK один');
   assert.match(out, /<title>Orangery<\/title>/);
   for (const bad of ['__orangery', 'build-check', 'orangery-build', '<debug>', 'mock-cg', '/sdk.js']) assert.ok(!out.includes(bad), bad);
-  assert.deepEqual(execFileSync('unzip', ['-Z1', root + 'dist/orangery-cg.zip']).toString().trim().split('\n'), ['index.html']);
-  assert.equal(execFileSync('unzip', ['-p', root + 'dist/orangery-cg.zip', 'index.html'], {maxBuffer: 1 << 26}).toString(), out);
-  const devOut = readFileSync(root + 'dist/cg-dev/index.html', 'utf8');
+  assert.deepEqual(execFileSync('unzip', ['-Z1', root + OUT + 'orangery-cg.zip']).toString().trim().split('\n'), ['index.html']);
+  assert.equal(execFileSync('unzip', ['-p', root + OUT + 'orangery-cg.zip', 'index.html'], {maxBuffer: 1 << 26}).toString(), out);
+  const devOut = readFileSync(root + OUT + 'cg-dev/index.html', 'utf8');
   assert.ok(devOut.includes('<script src="mock-cg.js"></script>\n<script src="sdk-cg.js"></script>') && devOut.includes('window.__orangery=') && !devOut.includes('sdk.crazygames.com'));
-  assert.ok(existsSync(root + 'dist/cg-dev/mock-cg.js') && existsSync(root + 'dist/cg-dev/sdk-cg.js'));
+  assert.ok(existsSync(root + OUT + 'cg-dev/mock-cg.js') && existsSync(root + OUT + 'cg-dev/sdk-cg.js'));
   /* сборка первого этапа лежит отдельно и обычную не трогает */
-  execFileSync('node', ['tools/build-cg.mjs', '--basic'], {cwd: root});
-  const basic = readFileSync(root + 'dist/cg-basic/index.html', 'utf8'), flag = '<script>window.ORANGERY_ADS=false;</script>';
+  execFileSync('node', ['tools/build-cg.mjs', '--basic', '--out=' + OUT], {cwd: root});
+  const basic = readFileSync(root + OUT + 'cg-basic/index.html', 'utf8'), flag = '<script>window.ORANGERY_ADS=false;</script>';
   assert.equal(basic.split(flag).length, 2);
   assert.ok(basic.indexOf(flag) < basic.indexOf('root.YaGames = make(') && !out.includes('ORANGERY_ADS=false'), 'признак стоит до переходника и только в этой сборке');
   assert.equal(basic.replace(flag + '\n', ''), out, 'в остальном сборки одинаковы');
-  assert.equal(execFileSync('unzip', ['-p', root + 'dist/orangery-cg-basic.zip', 'index.html'], {maxBuffer: 1 << 26}).toString(), basic);
-  assert.equal(readFileSync(root + 'dist/cg/index.html', 'utf8'), out, 'обычная сборка на месте');
+  assert.equal(execFileSync('unzip', ['-p', root + OUT + 'orangery-cg-basic.zip', 'index.html'], {maxBuffer: 1 << 26}).toString(), basic);
+  assert.equal(readFileSync(root + OUT + 'cg/index.html', 'utf8'), out, 'обычная сборка на месте');
   assert.ok(existsSync(alien + '/keep.txt'));
   rmSync(alien, {recursive: true, force: true});
 });
