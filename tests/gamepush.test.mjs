@@ -390,6 +390,16 @@ async function layer(o = {}, opt = {}) {
   return {PF, pauses, env, mock, log: mock.log, fields: mock.fields};
 }
 
+test('GamePush + PF: SDK заблокирован, игра стартует меньше чем за 5 секунд', async () => {
+  const timer = (fn, ms) => { const t = setTimeout(fn, ms); if (ms >= 3000) t.unref(); return t; };
+  const PF = new Function('window', 'navigator', 'PURE', 'setTimeout', PF_CODE + ';return PF;')({YaGames: {init: () => new Promise(() => {})}}, {onLine: true}, P, timer);
+  const t = Date.now();
+  await PF.init();
+  const took = Date.now() - t;
+  assert.ok(took < 5000, 'запуск занял ' + took + ' мс');
+  assert.equal(PF.on, false);
+});
+
 test('GamePush + PF: показ, награда, ранний выход, отсутствие рекламы; игра на время показа стоит и потом идёт', async () => {
   const g = await layer();
   assert.equal(g.PF.on, true);
@@ -441,7 +451,7 @@ test('сборка GamePush: переходник раньше игры, заг�
     assert.equal(out.split('callback=onGPInit').length, 2, 'загрузчик один');
     const own = s => (s.match(/(?:https?|wss?):\/\/[^\s'"`)<,]+/g) || []).sort();
     assert.deepEqual(own(out).filter(u => !own(before).includes(u) && !u.startsWith('https://docs.gamepush.com/')), [], 'новых адресов нет: зеркала SDK записаны внутри загрузчика');
-    for (const s of ['__orangery', 'build-check', 'orangery-build', '<debug>', 'mock-gamepush', 'vkBridge', '/sdk.js', 'PokiSDK', 'poki-sdk', 'crazygames-sdk', 'GD_OPTIONS', 'gamedistribution', 'gamepix', 'GamePix', 'ORANGERY_YM_ID=', 'showPreloader', 'showSticky'])
+    for (const s of ['__orangery', 'build-check', 'orangery-build', '<debug>', 'mock-gamepush', 'vkBridge', '/sdk.js', 'PokiSDK', 'poki-sdk', 'crazygames-sdk', 'GD_OPTIONS', 'gamedistribution', 'gamepix', 'GamePix', 'gamemonetize', 'SDK_OPTIONS', 'ORANGERY_YM_ID=', 'showPreloader', 'showSticky'])
       assert.ok(!out.includes(s), 'лишнее: ' + s);
     assert.equal(read('index.html'), before, 'исходник не изменён');
     assert.ok(!existsSync(root + OUT + 'orangery-gamepush.zip'));
@@ -489,8 +499,8 @@ test('переходник GamePush можно встроить: нет закр
 test('обычная сборка и сборки других площадок о GamePush не знают', () => {
   const word = /gamepush|onGPInit|eponesh|game-score/i;
   assert.ok(!word.test(read('index.html')));
-  for (const name of ['yandex', 'vk', 'cg', 'poki', 'gd', 'gamepix']) assert.ok(!word.test(read('tools/build-' + name + '.mjs')), name);
-  for (const name of ['vk', 'cg', 'poki', 'gd', 'gamepix']) assert.ok(!word.test(read('tools/sdk-' + name + '.js')), name);
+  for (const name of ['yandex', 'vk', 'cg', 'poki', 'gd', 'gamepix', 'gamemonetize']) assert.ok(!word.test(read('tools/build-' + name + '.mjs')), name);
+  for (const name of ['vk', 'cg', 'poki', 'gd', 'gamepix', 'gamemonetize']) assert.ok(!word.test(read('tools/sdk-' + name + '.js')), name);
   assert.ok(!/platform/.test(read('index.html').match(/const urlLang=[^\n]+/)[0]), 'параметр ?platform= игра не читает');
   assert.ok(!/[?&]platform=|get\('platform'\)/.test(read('index.html')));
 });

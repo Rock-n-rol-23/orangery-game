@@ -197,6 +197,6 @@ test('сборка GamePix: настройки и SDK раньше игры, ч�
 
 test('сборки других площадок о GamePix не знают', () => {
   assert.ok(!/gamepix/i.test(read('index.html')));
-  for (const name of ['yandex', 'vk', 'cg', 'poki', 'gd']) assert.ok(!/gamepix/i.test(read('tools/build-' + name + '.mjs')), name);
-  for (const name of ['vk', 'cg', 'poki', 'gd']) assert.ok(!/gamepix/i.test(read('tools/sdk-' + name + '.js')), name);
+  for (const name of ['yandex', 'vk', 'cg', 'poki', 'gd', 'gamepush']) assert.ok(!/gamepix/i.test(read('tools/build-' + name + '.mjs')), name);
+  for (const name of ['vk', 'cg', 'poki', 'gd', 'gamepush', 'gamemonetize']) assert.ok(!/gamepix/i.test(read('tools/sdk-' + name + '.js')), name);
 });

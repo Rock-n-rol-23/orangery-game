@@ -68,7 +68,7 @@ npm start
 | Команда | Что делает |
 |---|---|
 | `npm start` | Игра из исходника на http://localhost:8080/ |
-| `npm test` | 360 тестов логики, словаря, раскладки, подсказок, переходников и сборок (`node --test`) |
+| `npm test` | 389 тестов логики, словаря, раскладки, подсказок, переходников и сборок (`node --test`) |
 | `npm run build` | Сборка для Яндекс Игр: `dist/yandex/index.html` и архив `dist/orangery-yandex.zip` |
 | `npm run build:vk` | Сборка для VK Игр: `dist/vk/index.html` и архив `dist/orangery-vk.zip` |
 | `npm run build:poki` | Сборка для Poki: `dist/poki/index.html` и архив `dist/orangery-poki.zip` |
@@ -76,6 +76,7 @@ npm start
 | `GD_GAME_ID=… npm run build:gd` | Сборка для GameDistribution: `dist/gd/index.html` и архив `dist/orangery-gd.zip`. Без идентификатора игры архив называется `orangery-gd-NO-ID.zip` и годится только для проверки |
 | `npm run build:gamepix` | Сборка для GamePix: `dist/gamepix/index.html` и архив `dist/orangery-gamepix.zip` |
 | `GAMEPUSH_PROJECT_ID=… GAMEPUSH_PUBLIC_TOKEN=… npm run build:gamepush` | Сборка для GamePush: `dist/gamepush/index.html` и архив `dist/orangery-gamepush.zip`. Без идентификаторов архив называется `orangery-gamepush-NO-ID.zip` и годится только для проверки. Подробности: [docs/gamepush.md](docs/gamepush.md) |
+| `GAMEMONETIZE_GAME_ID=… npm run build:gamemonetize` | Сборка для GameMonetize: `dist/gamemonetize/index.html` и архив `dist/orangery-gamemonetize.zip`. Без идентификатора игры архив называется `orangery-gamemonetize-NO-ID.zip` и годится только для проверки. Подробности в [docs/gamemonetize.md](docs/gamemonetize.md) |
 | `npm run dev` | Сборка для Яндекс Игр с макетом SDK на http://localhost:8770/ |
 | `npm run dev:vk` | Сборка для VK Игр с макетом VK Bridge на http://localhost:8771/ |
 | `npm run phone` | То же, что `dev`, но игра видна с телефона в той же сети Wi-Fi |
@@ -87,8 +88,8 @@ npm start
 | `index.html` | Игра: правила, рисунки растений, сцена, звук, сохранение, слой площадки |
 | `preview.html` | Страница предпросмотра: игра в рамках телефона и компьютера |
 | `tests/` | Тесты. Чистая логика берётся прямо из `index.html` (`tests/pure.mjs`); `tests/contract.test.mjs` соединяет переходники площадок с настоящим слоем площадки игры |
-| `tools/build-*.mjs` | Сборки для Яндекс Игр, VK Игр, Poki, CrazyGames, GameDistribution, GamePix и GamePush. Исходный `index.html` они не меняют, служебный блок проверки из сборок вырезается |
-| `tools/sdk-vk.js`, `tools/sdk-poki.js`, `tools/sdk-cg.js`, `tools/sdk-gd.js`, `tools/sdk-gamepix.js`, `tools/sdk-gamepush.js` | Переходники: изображают SDK Яндекс Игр поверх SDK другой площадки, чтобы слой площадки в игре был один |
+| `tools/build-*.mjs` | Сборки для Яндекс Игр, VK Игр, Poki, CrazyGames, GameDistribution, GamePix, GamePush и GameMonetize. Исходный `index.html` они не меняют, служебный блок проверки из сборок вырезается |
+| `tools/sdk-vk.js`, `tools/sdk-poki.js`, `tools/sdk-cg.js`, `tools/sdk-gd.js`, `tools/sdk-gamepix.js`, `tools/sdk-gamepush.js`, `tools/sdk-gamemonetize.js` | Переходники: изображают SDK Яндекс Игр поверх SDK другой площадки, чтобы слой площадки в игре был один |
 | `tools/mock-*.js`, `tools/vk-host.html` | Макеты площадок для проверки без настоящего кабинета |
 | `docs/storefront.md` | Что готовить для карточки игры на каждой площадке: размеры картинок и видео, названия и описания на трёх языках, настройки рекордов и покупок |
 | `docs/analytics.md` | События воронки, выгрузка через `?analytics=1`, подключение Яндекс Метрики |
@@ -110,6 +111,7 @@ npm start
 | Poki | `gameLoadingFinished`, `gameplayStart/Stop`, `commercialBreak`, `rewardedBreak`, события в `measure` |
 | CrazyGames | SDK v3: `requestAd('midgame' / 'rewarded')`, `gameplayStart/Stop`, `happytime`, настройка звука площадки, модуль данных; выключенная реклама (`adsDisabled`) убирает из игры кнопки за ролик |
 | GameDistribution | `gdsdk.showAd()` и `showAd('rewarded')` с подгрузкой `preloadAd`, реклама перед игрой по нажатию «Начать», пауза по `SDK_GAME_PAUSE` / `SDK_GAME_START` |
+| GameMonetize | `sdk.showBanner()` между забегами, `sdk.showRewarded()` по нажатию игрока, кнопки за ролик по `sdk.rewardedReady()`, пауза по `SDK_GAME_PAUSE` / `SDK_GAME_START`, язык по умолчанию английский |
 | GamePix | SDK v3 в ручном режиме: `lifecycle.loading`, `loaded`, `gameStart`, `ads.interstitial`, `ads.reward`, пауза и звук по событиям `pause` / `resume` / `soundOff` / `soundOn` |
 | GamePush | Официальный загрузчик и `onGPInit`: `gameStart`, `gameplayStart/Stop`, `ads.showFullscreen`, `ads.showRewardedVideo`, пауза и звук по событиям `gp`, `gp.ads` и `gp.sounds`, облачная запись в поле игрока `progress`, русский язык на российских площадках |
 
@@ -117,6 +119,8 @@ npm start
 с документацией площадок и проходят тесты на макетах SDK.
 Сборка для GamePix тоже не проверялась в кабинете; документация GamePix закрыта за входом, поэтому вызовы сверены
 по самому скрипту SDK.
+Сборка для GameMonetize сверена со справочником площадки и кодом её `sdk.js`, проходит тесты на макете и проверена
+в браузере на макете; с настоящим Game ID в кабинете она не проверялась.
 
 ## Из чего сделано
 
